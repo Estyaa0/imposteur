@@ -43,6 +43,7 @@ ul,ol{list-style:none;margin:0;padding:0}
 .gens b{overflow-wrap:anywhere}.gens .off{opacity:.5}.gens small{font-size:14px}
 .regle{display:grid;gap:8px;margin-bottom:18px}.choix{display:flex;flex-wrap:wrap;gap:8px}
 .choix button[aria-pressed=true]{background:var(--ink);color:var(--blanc)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.themes button{border-radius:14px;min-height:60px;padding:8px}.themes button[aria-pressed=true]{background:var(--feu);border-color:var(--feu)}.themes button:disabled{opacity:.5}.themes button[aria-pressed=true]:disabled{opacity:1}
 /* mot secret */
 .carte{width:100%;border:0;border-radius:22px;background:var(--ink);color:var(--rose);padding:26px 16px;display:grid;gap:8px;min-height:150px;place-content:center;text-align:center}
 .carte .mot{font-size:clamp(36px,11vw,68px);overflow-wrap:anywhere}.carte span{font-weight:600;font-size:15px}
@@ -70,92 +71,6 @@ ul,ol{list-style:none;margin:0;padding:0}
 /* ============ 1. LES MOTS : ajoute tes paires ici ============
    "mot1|mot2" ou "mot1|mot2|explication affichée à la fin"        */
 const MOTS = {
-look: `poisson|poison
-désert|dessert
-cousin|coussin
-éruption|irruption
-conjecture|conjoncture
-allocution|allocation
-effraction|infraction
-éminent|imminent
-collision|collusion
-chameau|chapeau
-bateau|gâteau
-mouton|bouton
-moule|poule
-canard|cafard
-ancre|encre
-chêne|chaîne
-balai|ballet
-phare|fard
-tache|tâche
-cygne|signe
-compte|conte
-vache|hache
-lapin|sapin
-page|plage
-bouche|mouche
-fusée|musée
-voiture|toiture
-cheveux|chevaux
-casque|masque
-fille|bille
-manche|hanche
-tortue|torture
-vampire|empire
-cerise|crise
-marron|macaron
-piment|ciment
-raisin|raison
-montre|monstre
-loupe|soupe
-pêche|péché
-pâte|patte
-prescription|proscription
-affection|infection
-inclination|inclinaison
-bague|vague`,
-etymo: `hôpital|hôtel|Tous deux viennent du latin hospitalis, « qui accueille ».
-chétif|captif|Deux descendants du latin captivus, « prisonnier ».
-potion|poison|Le latin potio voulait simplement dire « boisson ».
-forge|fabrique|Le latin fabrica, « atelier », a donné les deux.
-écouter|ausculter|Un seul verbe latin : auscultare.
-naïf|natif|Du latin nativus, « de naissance ».
-frêle|fragile|Deux formes du latin fragilis.
-raide|rigide|Deux formes du latin rigidus.
-livrer|libérer|Du latin liberare, « rendre libre ».
-peser|penser|Du latin pensare : penser, c'est peser le pour et le contre.
-muscle|moule|Le latin musculus, « petite souris », désignait aussi le coquillage.
-salaire|sel|Le latin salarium est formé sur sal, le sel.
-candidat|candide|Du latin candidus, « blanc » : les candidats romains portaient une toge blanchie.
-cheval|cavalier|Du latin caballus.
-cadence|chance|Du latin cadere, « tomber », comme des dés.
-meuble|mobile|Du latin mobilis : un meuble, ça se déplace.
-œuvre|opéra|Du latin opera, « travail ».
-droit|direct|Du latin directus.
-étroit|strict|Du latin strictus, « serré ».
-parole|parabole|Du latin parabola.
-chose|cause|Du latin causa.
-loyal|légal|Du latin legalis, formé sur lex, la loi.
-avoué|avocat|Du latin advocatus, « appelé à l'aide ».
-compter|conter|Un seul verbe latin : computare.
-dîner|déjeuner|Les deux signifiaient « rompre le jeûne ».
-chaire|chaise|Du latin cathedra, « siège ».
-entier|intègre|Du latin integer, « intact ».
-nager|naviguer|Du latin navigare.
-serment|sacrement|Du latin sacramentum.
-sanglier|singulier|Du latin singularis : le sanglier est le porc solitaire.
-orteil|article|Du latin articulus, « petite articulation ».
-métier|ministère|Du latin ministerium, « service ».
-bureau|bure|La bure était l'étoffe posée sur la table de travail.
-coquelicot|coq|La fleur doit son nom au cri du coq, à cause de sa crête rouge.
-vaccin|vache|Du latin vacca : le premier vaccin venait de la variole des vaches.
-zéro|chiffre|Tous deux de l'arabe sifr, « vide ».
-alcool|khôl|De l'arabe al-kuhl, la poudre de khôl.
-tulipe|turban|Du turc tülbend : la fleur ressemble à un turban.
-magasin|magazine|De l'arabe makhazin, « entrepôts ».
-désastre|astre|Un désastre, c'est être né sous un mauvais astre.
-Noël|natal|Du latin natalis, « de la naissance ».`,
 sens: `chien|loup
 café|thé
 lion|tigre
@@ -425,7 +340,7 @@ basilic|menthe
 bonbon|chewing-gum
 houmous|guacamole
 soupe|purée`};
-const GENRES = {anime:'Anime et manga', sport:'Sport', jeux:'Jeux vidéo', films:'Films et séries', miam:'Nourriture', sens:'Vie quotidienne', look:'Mots qui se ressemblent', etymo:'Même étymologie'};
+const GENRES = {anime:'Anime et manga', sport:'Sport', jeux:'Jeux vidéo', films:'Films et séries', miam:'Nourriture', sens:'Vie quotidienne'};
 const TOUS = Object.keys(GENRES);
 const PAIRES = Object.entries(MOTS).flatMap(([g,t]) => t.split('\n').map(l => { const [a,b,n] = l.split('|'); return {g,a,b,n}; }));
 
@@ -582,7 +497,7 @@ function appliquer(id, a) {
   switch (a.t) {
     case 'partir': if (!hote) retirer(id); return;
     case 'virer': if (hote && a.id !== id && joueur(a.id)) { const p = pairs.get(a.id); if (p) p.vire = true; retirer(a.id); envoyer(a.id); } return;
-    case 'opts': if (!hote || G.phase !== 'salon') return; Object.assign(G.opts, a.o); break;
+    case 'opts': if (!hote || !['salon','fin'].includes(G.phase)) return; Object.assign(G.opts, a.o); break;
     case 'lancer': if (!hote || !['salon','fin'].includes(G.phase) || !lancer()) return; break;
     case 'salon': if (!hote) return; G.phase = 'salon'; G.r = null; break;
     case 'indice': if (G.phase !== 'indice' || r.ordre[r.i] !== id || a.pas !== r.pas) return;
@@ -702,7 +617,7 @@ function peindre(blocs) {
 }
 const bouton = (t, texte, cls = '', plus = '') => `<button type="button" data-a="${t}" class="${cls}" ${plus}>${texte}</button>`;
 const nomDe = id => esc(V.r?.noms[id] ?? V.joueurs.find(j => j.id === id)?.nom ?? '?') + (id === moi.id ? ' (toi)' : '');
-const MURS = [['poisson','poison'],['cousin','coussin'],['montre','monstre'],['dessert','désert'],['casque','masque'],['raison','raisin']];
+const MURS = [['sushi','maki'],['lion','tigre'],['Mario','Luigi'],['tennis','padel'],['Goku','Vegeta'],['café','thé']];
 let place = hasard(12) + 4;
 
 function dessiner() {
@@ -741,13 +656,18 @@ function accueil() {
 ${code.length === 5 ? `<button class="fort">Rejoindre la salle ${code}</button><input type="hidden" id="code" value="${code}">` : `<label for="code">Code de la salle</label><div class="code2"><input type="text" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Rejoindre</button></div>`}</form>
 ${bouton('creer','Créer une salle', code.length === 5 ? '' : 'fort')}</div></div>`]]);
 }
+function themes(B, hote) {
+  const g = V.opts.genres, tout = g.length >= TOUS.length;
+  const b = (k, t, on) => `<button type="button" data-a="opt" data-k="genres" data-v="${k}" aria-pressed="${on}" ${hote ? '' : 'disabled'}>${t}</button>`;
+  B.push(['themes', `<div class="tour"><h2>${hote ? 'Choisis les thèmes' : 'Thèmes de la partie'}</h2><p>${hote ? 'Le mot secret sera pioché dedans. Tu peux en prendre plusieurs.' : "C'est l'hôte qui choisit."}</p><div class="choix themes">${b('tout','Tout mélanger',tout)}${TOUS.map(k => b(k, GENRES[k], !tout && g.includes(k))).join('')}</div></div>`]);
+}
 function salon(B, hote) {
-  const n = V.joueurs.filter(j => j.on).length, o = V.opts, manque = 3 - n, tout = o.genres.length >= TOUS.length;
+  const n = V.joueurs.filter(j => j.on).length, o = V.opts, manque = 3 - n;
   B.push(['code', `<h3>Code de la salle</h3><p class="codegeant">${esc(V.code)}</p><div class="ligne" style="margin-top:12px">${bouton('inviter','Inviter des amis','fort')}${bouton('copier','Copier le lien')}</div>`]);
+  themes(B, hote);
   B.push(['gens', `<h2>${V.joueurs.length} joueur${V.joueurs.length > 1 ? 's' : ''}</h2>${listeJoueurs(hote)}`]);
   const c = (k, val, txt, on) => `<button type="button" class="petit" data-a="opt" data-k="${k}" data-v="${val}" aria-pressed="${on}" ${hote ? '' : 'disabled'}>${txt}</button>`;
   B.push(['opts', `<h2 style="margin-bottom:14px">Réglages</h2>
-<div class="regle"><b>Thèmes</b><div class="choix">${c('genres','tout','Tout mélanger',tout)}${Object.entries(GENRES).map(([k,t]) => c('genres',k,t,!tout && o.genres.includes(k))).join('')}</div></div>
 <div class="regle"><b>Indices</b><div class="choix">${c('mode','ecrit',"Écrits dans l'appli",o.mode === 'ecrit')}${c('mode','oral','À voix haute',o.mode === 'oral')}</div></div>
 <div class="regle"><b>Tours d'indices avant chaque vote</b><div class="choix">${[1,2,3].map(x => c('tours',x,x,o.tours === x)).join('')}</div></div>
 <div class="regle"><b>Imposteurs</b><div class="choix">${[1,2,3].map(x => c('imp',x,x + (x > 1 ? ` (dès ${2*x+1} joueurs)` : ''),o.imp === x)).join('')}</div></div>`]);
@@ -776,6 +696,7 @@ function fin(B, r) {
   B.push(['fin', `<h1>${f.gagne === 'imp' ? (pl ? 'Les imposteurs gagnent' : "L'imposteur gagne") : (pl ? 'Imposteurs démasqués' : 'Imposteur démasqué')}</h1><p style="margin:10px 0 18px">${pl ? 'Les imposteurs étaient' : "L'imposteur était"} <b>${noms}</b>.</p>
 <div class="duel"><div><b class="mot">${esc(f.mot)}</b><span>le mot du groupe</span></div><div><b class="mot">${esc(f.motImp)}</b><span>le mot ${pl ? 'des imposteurs' : "de l'imposteur"}</span></div></div><p style="margin-top:14px">${esc(f.note || 'Thème : ' + GENRES[f.genre] + '.')}</p>`]);
   B.push(['re', `<div class="ligne">${hote ? bouton('lancer','Rejouer','fort') + bouton('salon','Changer les réglages') : "<p>L'hôte peut relancer une partie.</p>"}${bouton('quitter', hote ? 'Fermer la salle' : 'Quitter','petit pousse')}</div>`]);
+  if (hote) themes(B, hote);
   B.push(['sc', `<h2>Scores</h2>${listeJoueurs(false)}`]);
   B.push(['dv', detailVotes(r)]);
 }
@@ -806,7 +727,7 @@ document.addEventListener('submit', e => {
     agir({t:'indice', s, pas:V.r.pas}); if (!G) e.target.querySelector('button').disabled = true;
   }
 });
-function reprendreOuRejoindre(c) { const g = boite.get('imp-partie'); if (g?.code === c && g.hote === moi.id) { G = g; heberger(); } else rejoindre(c); }
+function reprendreOuRejoindre(c) { const g = boite.get('imp-partie'); if (g?.code === c && g.hote === moi.id) { G = g; G.opts.genres = G.opts.genres.filter(x => TOUS.includes(x)); if (!G.opts.genres.length) G.opts.genres = [...TOUS]; heberger(); } else rejoindre(c); }
 window.addEventListener('hashchange', () => { if (!G && !salle) dessiner(); });
 
 /* ============ 9. DÉMARRAGE ============ */
