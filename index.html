@@ -45,9 +45,9 @@ ul,ol{list-style:none;margin:0;padding:0}
 .choix button[aria-pressed=true]{background:var(--ink);color:var(--blanc)}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.themes button{border-radius:14px;min-height:60px;padding:8px}.themes button[aria-pressed=true]{background:var(--feu);border-color:var(--feu)}.themes button:disabled{opacity:.5}.themes button[aria-pressed=true]:disabled{opacity:1}
 .jeux{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}.jeux button{border-radius:18px;padding:16px;text-align:left;display:grid;gap:4px;align-content:start}.jeux b{font:400 23px/1.1 var(--titre)}.jeux small{font-size:15px;font-weight:600}.jeux [aria-pressed=true]{background:var(--ink);color:var(--blanc)}.jeux [aria-pressed=true]:disabled{opacity:1}
-.carte .regle-mot{font-size:clamp(26px,7vw,42px)}button.clair{border-color:var(--rose);margin-top:8px}.perso{font-size:clamp(34px,10vw,56px);overflow-wrap:anywhere}
+.carte .regle-mot{font-size:clamp(26px,7vw,42px)}.perso{font-size:clamp(34px,10vw,56px);overflow-wrap:anywhere}
 .tour form{display:grid;gap:12px}.tour form.saisie{gap:10px}.curseur{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:end}.curseur output{font:400 44px/1 var(--titre);min-width:2.1em;text-align:right}.curseur input{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--feu)}.echelle{display:flex;justify-content:space-between;font-size:15px;margin-top:-8px}
-.podium{display:grid;gap:20px;margin-top:14px}.podium strong{font:400 44px/1 var(--titre)}.podium small,.curseur small{font-size:14px}.barre{position:relative;height:18px;border-radius:9px;background:var(--rose2);margin-top:6px}.barre i{display:block;height:100%;border-radius:9px;background:var(--feu);animation:pousse .9s ease-out}.barre u{position:absolute;top:-4px;width:4px;height:26px;margin-left:-2px;border-radius:2px;background:var(--ink)}@keyframes pousse{from{width:0}}
+.podium{display:grid;gap:20px;margin-top:14px}.podium strong{font:400 44px/1 var(--titre)}.podium small,.curseur small{font-size:14px}.barre{position:relative;height:18px;border-radius:9px;background:var(--rose2);margin-top:6px}.barre i{display:block;height:100%;border-radius:9px;background:var(--feu);animation:pousse .9s ease-out}@keyframes pousse{from{width:0}}
 /* mot secret */
 .carte{width:100%;border:0;border-radius:22px;background:var(--ink);color:var(--rose);padding:26px 16px;display:grid;gap:8px;min-height:150px;place-content:center;text-align:center}
 .carte .mot{font-size:clamp(36px,11vw,68px);overflow-wrap:anywhere}.carte span{font-weight:600;font-size:15px}
@@ -503,7 +503,7 @@ const maxImp = n => Math.max(1, Math.floor((n-1)/2));
 
 function creer() {
   let c = ''; while (c.length < 5) c += LETTRES[hasard(LETTRES.length)];
-  G = {code:c, v:Date.now(), hote:moi.id, phase:'salon', opts:{imp:1, tours:1, mode:'ecrit', genres:[...TOUS], jeu:'imp', animes:[...ANIMES], juge:false, regle:''}, joueurs:[{id:moi.id, nom:moi.nom, pts:0, on:true}], chat:[], vus:[], r:null};
+  G = {code:c, v:Date.now(), hote:moi.id, phase:'salon', opts:{imp:1, tours:1, mode:'ecrit', genres:[...TOUS], jeu:'imp', animes:[...ANIMES], regle:''}, joueurs:[{id:moi.id, nom:moi.nom, pts:0, on:true}], chat:[], vus:[], r:null};
   heberger();
 }
 function heberger() {
@@ -541,7 +541,8 @@ function vuePour(id) {
   const r = G.r, n = G.n, fin = G.phase === 'fin';
   return {v:G.v, code:G.code, phase:G.phase, hote:G.hote, opts:G.opts, chat:G.chat,
     joueurs:G.joueurs.map(({id,nom,pts,on}) => ({id,nom,pts,on})),
-    n: n && {noms:n.noms, regle:n.regle, persos:n.persos, juge:n.juge, manche:n.manche, pas:n.pas, prets:Object.keys(G.phase === 'juge' ? n.avis : n.notes), maNote:n.notes[id], bilan:n.bilan},
+    n: n && {noms:n.noms, regle:n.regle, pas:n.pas, prets:Object.keys(n.notes), maNote:n.notes[id], bilan:n.bilan,
+      persos: G.phase === 'podium' ? n.persos : n.persos[id] ? {[id]:n.persos[id]} : {}},   // le perso des autres ne part jamais avant la fin
     r: r && {noms:r.noms, vivants:r.vivants, ordre:r.ordre, tour:r.tour, i:r.i, manche:r.manche, pas:r.pas, indices:r.indices,
       votants:Object.keys(r.votes), monVote:r.votes[id], bilan:r.bilan, mot:r.noms[id] ? (r.imp.includes(id) ? r.motImp : r.mot) : null,
       fin: fin ? {mot:r.mot, motImp:r.motImp, imp:r.imp, gagne:r.gagne, note:r.note, genre:r.genre} : null}};
@@ -571,7 +572,7 @@ function appliquer(id, a) {
     case 'clore': if (!hote || G.phase !== 'vote') return; depouiller(); break;
     case 'continuer': if (!hote || G.phase !== 'bilan') return; r.manche++; r.ordre = [...r.vivants.slice(1), r.vivants[0]]; r.vivants = [...r.ordre]; r.i = 0; r.tour = 1; r.votes = {}; r.pas++; G.phase = 'indice'; break;
     case 'chat': { const s = texte(a.s,200); if (!s || (G.phase === 'vote' && !vivant) || !['vote','fin','podium'].includes(G.phase)) return; G.chat = [...G.chat, {nom:j.nom, s}].slice(-60); break; }
-    case 'noter': case 'denoter': case 'autrePerso': case 'autreRegle': case 'juger': case 'reveler': if (!agirNote(id, a, hote)) return; break;
+    case 'noter': case 'denoter': case 'reveler': if (!agirNote(id, a, hote)) return; break;
     default: return;
   }
   change();
@@ -627,41 +628,23 @@ const tirerRegle = () => piocher(REGLES, G.reglesVues ||= [], x => x, 1)[0];
 function lancerNote() {
   const ici = G.joueurs.filter(j => j.on); if (ici.length < 2) return false;
   const l = piocher(listePersos(G.opts.animes), G.persosVus ||= [], p => p.nom, ici.length); if (l.length < ici.length) return false;
-  G.n = {noms:Object.fromEntries(ici.map(j => [j.id,j.nom])), regle:G.opts.regle || tirerRegle(), persos:Object.fromEntries(ici.map((j,i) => [j.id,l[i]])), notes:{}, avis:{}, juge:G.opts.juge, manche:(G.n?.manche || 0) + 1, pas:Date.now(), bilan:null};
+  G.n = {noms:Object.fromEntries(ici.map(j => [j.id,j.nom])), regle:G.opts.regle || tirerRegle(), persos:Object.fromEntries(ici.map((j,i) => [j.id,l[i]])), notes:{}, pas:Date.now(), bilan:null};
   G.r = null; G.chat = []; G.opts.regle = ''; G.phase = 'note'; return true;
 }
 function agirNote(id, a, hote) {
   const n = G.n; if (!n) return false;
-  if (a.t === 'reveler') { if (!hote || !['note','juge'].includes(G.phase)) return false; etapeNote(); return true; }
-  if (a.pas !== n.pas) return false;
-  if (a.t === 'juger') {
-    if (G.phase !== 'juge' || !n.persos[id]) return false;
-    n.avis[id] = {}; for (const x in n.persos) { const v = note100(a.v?.[x]); if (x !== id && v !== null) n.avis[id][x] = v; }
-    avancerNote(); return true;
-  }
   if (G.phase !== 'note') return false;
-  if (a.t === 'autreRegle') { if (!hote) return false; n.regle = tirerRegle(); n.notes = {}; n.pas++; return true; }
-  if (!n.persos[id]) return false;
+  if (a.t === 'reveler') { if (!hote) return false; etapeNote(); return true; }
+  if (a.pas !== n.pas || !n.persos[id]) return false;
   if (a.t === 'noter') { const v = note100(a.v); if (v === null) return false; n.notes[id] = v; avancerNote(); }
   if (a.t === 'denoter') delete n.notes[id];
-  if (a.t === 'autrePerso') {
-    const pris = Object.values(n.persos).map(p => p.nom), libres = listePersos(G.opts.animes).filter(p => !pris.includes(p.nom)); if (!libres.length) return false;
-    n.persos[id] = piocher(libres, G.persosVus, p => p.nom, 1)[0]; delete n.notes[id];
-  }
   return true;
 }
-function avancerNote() {   // passe à la suite quand tous les présents ont répondu
-  const n = G.n, faits = G.phase === 'note' ? n.notes : G.phase === 'juge' ? n.avis : null; if (!faits) return;
-  if (Object.keys(n.persos).every(x => x in faits || !joueur(x))) etapeNote();
+function avancerNote() {   // révèle tout quand les présents ont noté
+  const n = G.n; if (G.phase === 'note' && Object.keys(n.persos).every(x => x in n.notes || !joueur(x))) etapeNote();
 }
 function etapeNote() {
-  const n = G.n; if (G.phase === 'note' && n.juge) { G.phase = 'juge'; return; }
-  n.bilan = Object.keys(n.persos).map(id => {
-    const l = Object.values(n.avis).map(a => a[id]).filter(v => v !== undefined), note = n.notes[id] ?? null;
-    const groupe = l.length ? Math.round(l.reduce((x,y) => x + y, 0) / l.length) : null, ecart = note === null || groupe === null ? null : Math.abs(note - groupe);
-    const pts = ecart === null ? 0 : ecart <= 10 ? 3 : ecart <= 20 ? 2 : ecart <= 35 ? 1 : 0, j = joueur(id); if (j) j.pts += pts;
-    return {id, note, groupe, pts};
-  }).sort((a,b) => (b.note ?? -1) - (a.note ?? -1));
+  const n = G.n; n.bilan = Object.keys(n.persos).map(id => ({id, note:n.notes[id] ?? null})).sort((a,b) => (b.note ?? -1) - (a.note ?? -1));
   G.phase = 'podium';
 }
 
@@ -790,23 +773,21 @@ function choixRegle(B, hote) {
     : `<h2>Prochaine règle</h2><p style="margin:6px 0 10px">Elle sera tirée au hasard, sauf si tu écris la tienne.</p><form class="saisie" data-f="regle"><input type="text" id="regle" maxlength="90" autocomplete="off" aria-label="Ta règle" placeholder="Les personnages les plus…"><button>Utiliser</button></form>`]);
 }
 function jeuNote(B, hote) {
-  const n = V.n, p = V.phase, mien = n.persos[moi.id], pret = n.prets.includes(moi.id), ids = Object.keys(n.persos), noms = id => esc(n.noms[id]) + (id === moi.id ? ' (toi)' : '');
-  B.push(['larègle', `<div class="carte"><span>La règle</span><b class="mot regle-mot">${esc(n.regle)}</b>${hote && p === 'note' ? `<div>${bouton('autreRegle','Changer la règle','petit clair')}</div>` : ''}</div>`]);
+  const n = V.n, p = V.phase, mien = n.persos[moi.id], pret = n.prets.includes(moi.id), ids = Object.keys(n.noms), noms = id => esc(n.noms[id]) + (id === moi.id ? ' (toi)' : '');
+  B.push(['larègle', `<div class="carte"><span>La règle</span><b class="mot regle-mot">${esc(n.regle)}</b></div>`]);
   if (p === 'podium') {
     const premier = n.bilan[0];
-    B.push(['podium', `<h2>${premier?.note === null || !premier ? 'Personne n\'a noté' : 'Le classement'}</h2><ol class="podium">${n.bilan.map(l => `<li><div class="ligne"><span>${persoDe(n, l.id)}<br>${noms(l.id)}</span><strong class="pousse">${l.note ?? 'Pas de note'}</strong></div><div class="barre"><i style="width:${l.note ?? 0}%"></i>${l.groupe === null ? '' : `<u style="left:${l.groupe}%"></u>`}</div>${l.groupe === null ? '' : `<p>Avis du groupe : <b>${l.groupe}</b>. ${l.pts ? '+' + l.pts + ' point' + (l.pts > 1 ? 's' : '') : 'Aucun point'}</p>`}</li>`).join('')}</ol>`]);
-    B.push(['re', `<div class="ligne">${hote ? bouton('lancer','Manche suivante','fort') + bouton('salon','Changer les réglages') : "<p>L'hôte peut lancer la manche suivante.</p>"}${bouton('quitter', hote ? 'Fermer la salle' : 'Quitter','petit pousse')}</div>`]);
+    B.push(['podium', `<h2>${premier?.note === null || !premier ? 'Personne n\'a noté' : 'Le classement'}</h2><ol class="podium">${n.bilan.map(l => `<li><div class="ligne"><span>${persoDe(n, l.id)}<br>${noms(l.id)}</span><strong class="pousse">${l.note ?? 'Pas de note'}</strong></div><div class="barre"><i style="width:${l.note ?? 0}%"></i></div></li>`).join('')}</ol>`]);
+    B.push(['re', `<div class="ligne">${hote ? bouton('lancer','Nouvelle partie','fort') + bouton('salon','Changer les réglages') : "<p>L'hôte peut lancer une nouvelle partie.</p>"}${bouton('quitter', hote ? 'Fermer la salle' : 'Quitter','petit pousse')}</div>`]);
     if (hote) choixRegle(B, hote);
     B.push(['chat', `<div class="chat"><h3>Débat</h3><ul id="fil">${V.chat.map(c => `<li><b>${esc(c.nom)} :</b> ${esc(c.s)}</li>`).join('') || '<li>Une note te choque ? Dis-le ici ou à l\'oral.</li>'}</ul></div>`]);
     B.push(['dire', `<form class="saisie" data-f="chat"><input type="text" id="dire" maxlength="200" autocomplete="off" aria-label="Ton message" placeholder="Ton message"><button>Envoyer</button></form>`]);
-    if (n.juge) B.push(['sc', `<h2>Scores</h2>${listeJoueurs(false)}`]);
     return;
   }
-  if (!mien) B.push(['moi', '<div class="tour"><h2>Tu regardes</h2><p>Tu joueras à la prochaine manche.</p></div>']);
-  else if (p === 'note') B.push(['moi', `<div class="tour ${pret ? '' : 'moi'}"><p>Ton personnage</p><h2 class="perso">${esc(mien.nom)}</h2><p>${esc(mien.de)}</p>${pret ? `<p>Ta note : <b>${n.maNote}</b>. Les autres la verront à la fin.</p><div>${bouton('denoter','Modifier ma note','petit')}</div>`
-    : `<form data-f="note">${curseur(n.pas + mien.nom, 'À quel point il colle à la règle')}<div class="echelle"><span>0, pas du tout</span><span>100, totalement</span></div><button class="fort">Valider ma note</button></form><div>${bouton('autrePerso','Je ne le connais pas, changer','petit')}</div>`}</div>`]);
-  else B.push(['moi', `<div class="tour ${pret ? '' : 'moi'}"><h2>Et les autres, tu leur mets combien ?</h2>${pret ? "<p>C'est noté. On attend les autres.</p>" : `<p>Plus un joueur est proche de l'avis du groupe sur son perso, plus il gagne de points.</p><form data-f="juger">${ids.filter(x => x !== moi.id).map(x => curseur(n.pas + x, persoDe(n, x) + ', ' + noms(x), `data-id="${esc(x)}"`)).join('')}<button class="fort">Valider mes notes</button></form>`}</div>`]);
-  B.push(['eux', `<h3>Personnages</h3><ul class="gens">${ids.map(x => `<li><span><b>${noms(x)}</b><br>${persoDe(n, x)}</span><span class="pousse">${n.prets.includes(x) ? 'a noté' : V.joueurs.some(j => j.id === x) ? 'réfléchit' : 'parti'}</span></li>`).join('')}</ul>`]);
+  if (!mien) B.push(['moi', '<div class="tour"><h2>Tu regardes</h2><p>Tu joueras à la prochaine partie.</p></div>']);
+  else B.push(['moi', `<div class="tour ${pret ? '' : 'moi'}"><p>Ton personnage, garde-le pour toi</p><h2 class="perso">${esc(mien.nom)}</h2><p>${esc(mien.de)}</p>${pret ? `<p>Ta note : <b>${n.maNote}</b>. Les autres verront ta note et ton perso à la fin.</p><div>${bouton('denoter','Modifier ma note','petit')}</div>`
+    : `<form data-f="note">${curseur(n.pas + mien.nom, 'À quel point il colle à la règle')}<div class="echelle"><span>0, pas du tout</span><span>100, totalement</span></div><button class="fort">Valider ma note</button></form>`}</div>`]);
+  B.push(['eux', `<h3>Joueurs</h3><ul class="gens">${ids.map(x => `<li><b>${noms(x)}</b><span class="pousse">${n.prets.includes(x) ? 'a noté' : V.joueurs.some(j => j.id === x) ? 'réfléchit' : 'parti'}</span></li>`).join('')}</ul>`]);
   B.push(['bas', `<div class="ligne">${hote ? bouton('reveler','Ne pas attendre les autres','petit') + bouton('salon','Arrêter la partie','petit') : ''}${bouton('quitter', hote ? 'Fermer la salle' : 'Quitter','petit pousse')}</div>`]);
 }
 function themes(B, hote) {
@@ -821,7 +802,7 @@ function salon(B, hote) {
   if (deNote) { animes(B, hote); choixRegle(B, hote); } else themes(B, hote);
   B.push(['gens', `<h2>${V.joueurs.length} joueur${V.joueurs.length > 1 ? 's' : ''}</h2>${listeJoueurs(hote)}`]);
   const c = (k, val, txt, on) => `<button type="button" class="petit" data-a="opt" data-k="${k}" data-v="${val}" aria-pressed="${on}" ${hote ? '' : 'disabled'}>${txt}</button>`;
-  B.push(['opts', deNote ? `<h2 style="margin-bottom:14px">Réglages</h2><div class="regle"><b>Qui note</b><div class="choix">${c('juge','non','Chacun note son perso',!o.juge)}${c('juge','oui','Le groupe juge aussi, avec des points',o.juge)}</div></div>` : `<h2 style="margin-bottom:14px">Réglages</h2>
+  if (!deNote) B.push(['opts', `<h2 style="margin-bottom:14px">Réglages</h2>
 <div class="regle"><b>Indices</b><div class="choix">${c('mode','ecrit',"Écrits dans l'appli",o.mode === 'ecrit')}${c('mode','oral','À voix haute',o.mode === 'oral')}</div></div>
 <div class="regle"><b>Tours d'indices avant chaque vote</b><div class="choix">${[1,2,3].map(x => c('tours',x,x,o.tours === x)).join('')}</div></div>
 <div class="regle"><b>Imposteurs</b><div class="choix">${[1,2,3].map(x => c('imp',x,x + (x > 1 ? ` (dès ${2*x+1} joueurs)` : ''),o.imp === x)).join('')}</div></div>`]);
@@ -865,8 +846,8 @@ document.addEventListener('click', e => {
     mur() { if (+d.i !== place) return; trouve = true; moi.nom = $('nom').value; dessiner(); setTimeout(() => { if (G || salle) return; moi.nom = $('nom').value; const c = $('code').value, f = document.activeElement?.id; trouve = false; murN++; place = hasard(14) + 3; dessiner(); $('code').value = c; if (f) $(f)?.focus(); }, 900); },
     creer() { if (monNom()) creer(); }, inviter() { if (navigator.share) navigator.share({title:"Qui est l'imposteur ?", text:`Rejoins ma partie, code ${V.code}`, url:lien()}).catch(() => {}); else copier(); }, copier,
     mot() { visible = !visible; dessiner(); },
-    opt() { const o = V.opts, k = d.k; let v = k === 'juge' ? d.v === 'oui' : k === 'mode' || k === 'jeu' ? d.v : +d.v; if (k === 'genres' || k === 'animes') { const tous = k === 'genres' ? TOUS : ANIMES, g = o[k]; v = d.v === 'tout' ? [...tous] : g.length >= tous.length ? [d.v] : g.includes(d.v) ? g.filter(x => x !== d.v) : [...g, d.v]; if (!v.length) v = [...tous]; } agir({t:'opts', o:{[k]:v}}); },
-    hasard() { agir({t:'opts', o:{regle:''}}); }, denoter() { agir({t:'denoter', pas:V.n.pas}); }, autrePerso() { agir({t:'autrePerso', pas:V.n.pas}); }, autreRegle() { agir({t:'autreRegle', pas:V.n.pas}); }, reveler() { agir({t:'reveler'}); },
+    opt() { const o = V.opts, k = d.k; let v = k === 'mode' || k === 'jeu' ? d.v : +d.v; if (k === 'genres' || k === 'animes') { const tous = k === 'genres' ? TOUS : ANIMES, g = o[k]; v = d.v === 'tout' ? [...tous] : g.length >= tous.length ? [d.v] : g.includes(d.v) ? g.filter(x => x !== d.v) : [...g, d.v]; if (!v.length) v = [...tous]; } agir({t:'opts', o:{[k]:v}}); },
+    hasard() { agir({t:'opts', o:{regle:''}}); }, denoter() { agir({t:'denoter', pas:V.n.pas}); }, reveler() { agir({t:'reveler'}); },
     dit() { agir({t:'indice', pas}); }, passer() { agir({t:'passer', pas}); }, vote() { agir({t:'vote', id:d.id, pas}); }, virer() { agir({t:'virer', id:d.id}); },
     lancer() { agir({t:'lancer'}); }, salon() { agir({t:'salon'}); }, clore() { agir({t:'clore'}); }, continuer() { agir({t:'continuer'}); },
     quitter() { if (G && G.joueurs.length > 1 && !b.dataset.sur) { b.dataset.sur = 1; b.textContent = 'Fermer pour tous ?'; return; } quitter(); }
@@ -877,7 +858,6 @@ document.addEventListener('submit', e => {
   if (f === 'entrer') { const c = lireCode($('code').value); if (!monNom()) return; if (c.length < 5) { avis('Le code a 5 lettres.'); return; } reprendreOuRejoindre(c); }
   if (f === 'regle') { const s = $('regle').value.trim(); if (s) agir({t:'opts', o:{regle:s}}); }
   if (f === 'note') agir({t:'noter', v:e.target.querySelector('[data-cle]').value, pas:V.n.pas});
-  if (f === 'juger') agir({t:'juger', v:Object.fromEntries([...e.target.querySelectorAll('[data-id]')].map(c => [c.dataset.id, c.value])), pas:V.n.pas});
   if (f === 'chat') { const s = $('dire').value.trim(); if (s) agir({t:'chat', s}); $('dire').value = ''; }
   if (f === 'indice') {
     const s = $('indice').value.trim(); if (!s) return;
@@ -885,7 +865,7 @@ document.addEventListener('submit', e => {
     agir({t:'indice', s, pas:V.r.pas}); if (!G) e.target.querySelector('button').disabled = true;
   }
 });
-function reprendreOuRejoindre(c) { const g = boite.get('imp-partie'); if (g?.code === c && g.hote === moi.id) { G = g; G.opts = {jeu:'imp', animes:[...ANIMES], juge:false, regle:'', ...G.opts}; G.opts.genres = G.opts.genres.filter(x => TOUS.includes(x)); if (!G.opts.genres.length) G.opts.genres = [...TOUS]; heberger(); } else rejoindre(c); }
+function reprendreOuRejoindre(c) { const g = boite.get('imp-partie'); if (g?.code === c && g.hote === moi.id) { G = g; G.opts = {jeu:'imp', animes:[...ANIMES], regle:'', ...G.opts}; if (G.phase === 'juge') { G.phase = 'salon'; G.n = null; } G.opts.genres = G.opts.genres.filter(x => TOUS.includes(x)); if (!G.opts.genres.length) G.opts.genres = [...TOUS]; heberger(); } else rejoindre(c); }
 window.addEventListener('hashchange', () => { if (!G && !salle) dessiner(); });
 
 /* ============ 9. DÉMARRAGE ============ */
