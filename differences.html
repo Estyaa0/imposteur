@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le jeu des 7 différences</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Jeu solo : trouve les 7 différences entre les deux dessins, le plus vite possible.">
+<meta name="theme-color" content="#ffb0c6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312332b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffb0c6' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--rose:#ffb0c6;--rose2:#ffd3df;--ink:#12332b;--feu:#d93a0e;--blanc:#fff;--titre:Caprasimo,"Cooper Black",Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--rose);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;min-height:100dvh}
+h1,h2{font-family:var(--titre);font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,6.5vw,56px)}h2{font-size:26px}
+p{margin:0}a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer;min-height:46px;border-radius:999px;border:2px solid var(--ink);background:none;padding:6px 18px;font-weight:800}
+button.fort{background:var(--ink);color:var(--blanc)}button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--feu);outline-offset:3px}
+#app{max-width:1120px;margin:auto;padding:16px 16px 40px;display:grid;gap:18px}
+.ligne{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.pousse{margin-left:auto}
+.retour{font-weight:800;text-decoration:none}
+.niveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.niveau{display:grid;gap:8px;text-align:left;padding:10px;border-radius:18px;background:var(--rose2);min-height:0}
+.niveau svg{width:100%;height:auto;display:block;border-radius:10px;border:2px solid var(--ink)}
+.niveau b{font-size:18px}.niveau small{font-weight:600;opacity:.8}
+.barre{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--ink);color:var(--blanc);border-radius:16px;padding:10px 16px}
+.barre .chiffre{font-family:var(--titre);font-size:26px;line-height:1}
+.barre button{border-color:var(--blanc);min-height:40px;padding:2px 14px;font-size:15px}
+.points{display:flex;gap:6px}.points i{width:14px;height:14px;border-radius:50%;border:2px solid var(--rose)}.points i.ok{background:var(--rose)}
+.plateau{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:760px){.plateau{grid-template-columns:1fr 1fr}}
+.plateau svg{width:100%;height:auto;display:block;border:3px solid var(--ink);border-radius:14px;background:#fff;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.rond{fill:none;stroke:var(--feu);stroke-width:4;animation:pop .35s ease-out}
+.rond.donne{stroke:#2a6fdb;stroke-dasharray:6 5}
+.indice{fill:none;stroke:#ffd23f;stroke-width:5;stroke-dasharray:8 6;animation:clign .5s 4 alternate}
+.rate{stroke:var(--feu);stroke-width:5;stroke-linecap:round;animation:fondu .8s forwards}
+@keyframes pop{from{stroke-width:12;opacity:0}to{stroke-width:4;opacity:1}}
+@keyframes clign{to{opacity:.15}}
+@keyframes fondu{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.rond,.indice,.rate{animation:none}}
+#avis{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--blanc);padding:10px 18px;border-radius:14px;z-index:9;font-weight:700}#avis:empty{display:none}
+.voile{position:fixed;inset:0;background:#12332bb3;display:grid;place-items:center;padding:16px;z-index:8}
+.carte{background:var(--rose2);border:3px solid var(--ink);border-radius:22px;padding:22px;max-width:420px;width:100%;display:grid;gap:14px;text-align:center}
+.etoiles{font-size:44px;letter-spacing:6px;line-height:1;color:var(--feu)}.etoiles .vide{color:#12332b40}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats div{background:var(--blanc);border-radius:12px;padding:8px}.stats b{display:block;font-family:var(--titre);font-size:24px;font-weight:400}
+.aide{font-size:15px;opacity:.85}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="avis" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const K = '#12332b';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- petites briques de dessin (tout est dessiné ici, aucune image externe) ---------- */
+const R = (x,y,w,h,f,rx=0,a='') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${a}/>`;
+const C = (x,y,r,f,a='') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${a}/>`;
+const E = (x,y,rx,ry,f,a='') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${a}/>`;
+const P = (d,f,a='') => `<path d="${d}" fill="${f}" ${a}/>`;
+const L = (x1,y1,x2,y2,a='') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${a}/>`;
+const G = (x,y,inner,s=1,rot=0) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${inner}</g>`;
+const SS = 'stroke="none"';
+const nuage = (c='#fff') => P('M-30 10a14 14 0 0 1 8-24a18 18 0 0 1 32-4a14 14 0 0 1 22 12a10 10 0 0 1-2 16z', c);
+const soleil = (c, n, r=20) => Array.from({length:n}, (_,i) => { const a = i*2*Math.PI/n; return L((Math.cos(a)*(r+6)).toFixed(1),(Math.sin(a)*(r+6)).toFixed(1),(Math.cos(a)*(r+15)).toFixed(1),(Math.sin(a)*(r+15)).toFixed(1),`stroke="${c}" stroke-width="4"`); }).join('') + C(0,0,r,c);
+const arbre = (c, fruits) => R(-6,-8,12,38,'#8a5a3b') + C(0,-30,28,c) + (fruits ? C(-12,-38,5,'#e83b3b')+C(10,-24,5,'#e83b3b')+C(4,-46,5,'#e83b3b')+C(-14,-18,5,'#e83b3b') : '');
+const sapin = c => R(-5,18,10,14,'#8a5a3b') + P('M0-48L22-10H10L28 20H-28L-10-10H-22Z', c);
+const fleur = (c, tige=22) => L(0,0,0,tige,`stroke="#2f7d3a" stroke-width="3"`) + [0,72,144,216,288].map(a => C((Math.cos(a*Math.PI/180)*7).toFixed(1),(Math.sin(a*Math.PI/180)*7).toFixed(1),5,c)).join('') + C(0,0,4,'#ffd23f');
+const oiseau = () => P('M-12 0Q-6-8 0 0Q6-8 12 0','none','stroke-width="2.5"');
+const etoile = (c='#ffe680', r=6) => P(Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5, q=i%2?r*.45:r; return (i?'L':'M')+(Math.cos(a)*q).toFixed(1)+' '+(Math.sin(a)*q).toFixed(1);}).join('')+'Z', c, 'stroke-width="1"');
+const chat = (c, queue=1) => (queue ? P('M14 18Q30 14 26-6','none','stroke-width="5" stroke="'+c+'"')+P('M14 18Q30 14 26-6','none','stroke-width="2" stroke="'+K+'" stroke-opacity=".0"') : '') + E(0,10,16,14,c) + C(0,-10,11,c) + P('M-9-16L-7-27L-1-19Z',c) + P('M9-16L7-27L1-19Z',c) + C(-4,-11,1.6,K) + C(4,-11,1.6,K);
+const voiture = (c) => P('M-34 4V-8Q-32-12-26-12L-16-24H14L24-12Q34-12 36-6V4Z', c) + R(-12,-21,11,9,'#cfeaff',2) + R(3,-21,12,9,'#cfeaff',2) + C(-20,5,7,'#333') + C(20,5,7,'#333') + C(-20,5,2.5,'#bbb') + C(20,5,2.5,'#bbb');
+
+/* Chaque scène : un fond fixe + des objets. Chaque objet a une position (x, y), un rayon de zone (r)
+   et une liste de modifications possibles. À chaque partie, 7 objets sont tirés au hasard. */
+const SCENES = [
+{ id:'parc', nom:'Le parc', aide:'Un après-midi au soleil.',
+  fond: () => R(0,0,400,280,'#bfe6ff',0,SS) + P('M0 165Q100 118 200 158T400 148V280H0Z','#8fd18a',SS) + P('M0 200Q200 180 400 205V280H0Z','#6cbf5f',SS) + P('M168 280Q196 232 262 200L284 203Q232 236 232 280Z','#ecdcae',SS) + E(330,248,46,14,'#7cc6f2','stroke="'+K+'" stroke-width="2"') + R(258,140,84,62,'#ffd8ad',0,'stroke="'+K+'" stroke-width="2"'),
+  objets: [
+    {n:'soleil', x:350, y:45, r:40, def:{c:'#ffd23f', n:8}, mods:[{c:'#ff8a3d'},{n:5}], d:o => G(350,45,soleil(o.c,o.n))},
+    {n:'nuage', x:90, y:38, r:40, def:{}, mods:[{cache:1}], d:() => G(90,46,nuage())},
+    {n:'nuage 2', x:222, y:54, r:40, def:{s:1}, mods:[{s:.6},{cache:1}], d:o => G(222,62,nuage(),o.s)},
+    {n:'oiseau', x:160, y:28, r:16, def:{}, mods:[{cache:1}], d:() => G(160,30,oiseau())},
+    {n:'arbre', x:58, y:160, r:30, def:{c:'#3f9a4a', f:0}, mods:[{c:'#e0912f'},{f:1}], d:o => G(58,190,arbre(o.c,o.f))},
+    {n:'toit', x:300, y:123, r:52, def:{c:'#d93a0e'}, mods:[{c:'#4a6fd9'}], d:o => P('M250 142L300 104L350 142Z',o.c)},
+    {n:'cheminée', x:326, y:111, r:16, def:{}, mods:[{cache:1}], d:() => R(320,100,12,22,'#b35a3c')},
+    {n:'porte', x:300, y:185, r:20, def:{c:'#8a5a3b'}, mods:[{c:'#3f9a4a'}], d:o => R(291,168,18,34,o.c,2) + C(305,186,1.8,K)},
+    {n:'fenêtre', x:275, y:160, r:13, def:{c:'#bfe6ff'}, mods:[{c:'#ffe680'}], d:o => R(266,152,18,16,o.c) + L(275,152,275,168)},
+    {n:'fenêtre 2', x:325, y:160, r:12, def:{x:1}, mods:[{x:0}], d:o => R(316,152,18,16,'#bfe6ff') + (o.x ? L(325,152,325,168)+L(316,160,334,160) : '')},
+    {n:'cerf-volant', x:178, y:101, r:17, def:{c:'#d93a0e'}, mods:[{c:'#2a6fdb'}], d:o => P('M178 84L190 100L178 118L166 100Z',o.c) + L(166,100,190,100,'stroke-width="1.5"')},
+    {n:'queue', x:178, y:135, r:20, def:{}, mods:[{cache:1}], d:() => P('M178 118Q170 128 178 136Q186 144 176 152','none','stroke-width="1.5"') + P('M174 128l6 4l-6 2zM176 144l6 4l-6 2z','#ffd23f','stroke-width="1"')},
+    {n:'fleur', x:120, y:241, r:21, def:{c:'#ff5c8a'}, mods:[{c:'#9b5de5'},{cache:1}], d:o => G(120,236,fleur(o.c))},
+    {n:'fleur 2', x:28, y:247, r:19, def:{c:'#ffd23f'}, mods:[{c:'#ff5c8a'},{cache:1}], d:o => G(28,244,fleur(o.c,18))},
+    {n:'banc', x:100, y:206, r:26, def:{c:'#b5763f'}, mods:[{c:'#2a6fdb'}], d:o => R(76,198,48,7,o.c,2) + R(76,208,48,6,o.c,2) + L(82,214,82,224,'stroke-width="3"') + L(118,214,118,224,'stroke-width="3"')},
+    {n:'ballon', x:212, y:252, r:13, def:{c:'#d93a0e'}, mods:[{c:'#ffd23f'},{cache:1}], d:o => C(212,252,9,o.c) + P('M203 252Q212 246 221 252','none','stroke-width="1.5"')},
+    {n:'canard', x:333, y:241, r:18, def:{c:'#ffd23f'}, mods:[{c:'#fff'},{cache:1}], d:o => E(330,244,11,7,o.c) + C(338,236,5,o.c) + P('M342 236l6 1.5l-6 1.5z','#ff8a3d','stroke-width="1"')},
+    {n:'planche', x:158, y:203, r:17, def:{}, mods:[{cache:1}], d:() => R(154,190,8,26,'#fff7e8',1)},
+  ]},
+{ id:'plage', nom:'La plage', aide:'Vacances au bord de la mer.',
+  fond: () => R(0,0,400,280,'#a8e0ff',0,SS) + R(0,118,400,70,'#3fa7d6',0,SS) + P('M20 140q10-6 20 0M120 158q10-6 20 0M240 136q10-6 20 0M350 156q10-6 20 0','none','stroke="#fff" stroke-width="2"') + P('M0 176Q200 160 400 178V280H0Z','#f3d98b',SS),
+  objets: [
+    {n:'soleil', x:55, y:45, r:38, def:{c:'#ffd23f', n:10}, mods:[{c:'#ff8a3d'},{n:6}], d:o => G(55,45,soleil(o.c,o.n,18))},
+    {n:'nuage', x:250, y:36, r:40, def:{}, mods:[{cache:1}], d:() => G(250,44,nuage())},
+    {n:'mouette', x:160, y:53, r:16, def:{}, mods:[{cache:1}], d:() => G(160,55,oiseau())},
+    {n:'mouette 2', x:190, y:78, r:13, def:{}, mods:[{cache:1}], d:() => G(190,80,oiseau(),.8)},
+    {n:'coque', x:319, y:124, r:28, def:{c:'#d93a0e'}, mods:[{c:'#fff'}], d:o => P('M292 116H346L336 132H302Z',o.c)},
+    {n:'voile', x:319, y:96, r:28, def:{c:'#fff'}, mods:[{c:'#ffd23f'}], d:o => P('M320 78V112H296Z',o.c) + P('M324 84V112H342Z',o.c)},
+    {n:'drapeau', x:326, y:70, r:12, def:{}, mods:[{cache:1}], d:() => L(320,78,320,64) + P('M320 64l12 4l-12 4z','#2a6fdb','stroke-width="1.5"')},
+    {n:'poisson', x:115, y:137, r:19, def:{c:'#ff8a3d'}, mods:[{c:'#9b5de5'},{cache:1}], d:o => G(110,140,E(0,0,10,6,o.c)+P('M10 0l8-6v12z',o.c)+C(-4,-1,1.4,K),1,-25)},
+    {n:'parasol', x:200, y:171, r:34, def:{c:'#d93a0e'}, mods:[{c:'#3f9a4a'}], d:o => L(200,180,200,232,'stroke-width="3"') + P('M168 182Q200 150 232 182Z','#fff') + P('M168 182Q176 164 188 160L200 182ZM212 160Q224 164 232 182L200 182Z',o.c)},
+    {n:'serviette', x:236, y:247, r:25, def:{c:'#2a6fdb'}, mods:[{c:'#ff5c8a'}], d:o => R(214,232,44,28,'#fff',3) + R(214,238,44,6,o.c,0,SS) + R(214,250,44,6,o.c,0,SS) + R(214,232,44,28,'none',3)},
+    {n:'château', x:336, y:214, r:14, def:{t:1}, mods:[{t:0}], d:o => R(306,220,32,22,'#e0b86a') + R(302,206,12,16,'#e0b86a') + (o.t ? R(330,206,12,16,'#e0b86a') : '') + R(316,230,8,12,'#b88a3e')},
+    {n:'fanion', x:313, y:197, r:12, def:{c:'#d93a0e'}, mods:[{c:'#2a6fdb'},{cache:1}], d:o => L(308,206,308,190) + P('M308 190l10 3l-10 3z',o.c,'stroke-width="1.5"')},
+    {n:'crabe', x:110, y:247, r:21, def:{c:'#e83b3b'}, mods:[{c:'#ff8a3d'},{cache:1}], d:o => E(110,248,11,7,o.c) + C(98,240,4,o.c) + C(122,240,4,o.c) + L(104,254,98,258) + L(116,254,122,258) + C(107,245,1.3,K) + C(113,245,1.3,K)},
+    {n:'ballon', x:284, y:195, r:12, def:{c:'#ffd23f'}, mods:[{c:'#3f9a4a'}], d:o => C(280,200,10,'#fff') + P('M280 190A10 10 0 0 1 290 200H280Z',o.c,SS) + P('M280 210A10 10 0 0 1 270 200H280Z','#2a6fdb',SS) + C(280,200,10,'none')},
+    {n:'coquillage', x:372, y:257, r:13, def:{}, mods:[{cache:1}], d:() => P('M364 262Q372 248 380 262Z','#ffd3df') + L(372,252,372,262,'stroke-width="1"')},
+    {n:'seau', x:150, y:218, r:12, def:{c:'#2a6fdb'}, mods:[{c:'#ffd23f'}], d:o => P('M141 210H159L156 226H144Z',o.c) + P('M141 210Q150 198 159 210','none','stroke-width="1.5"')},
+    {n:'palmier', x:34, y:202, r:12, def:{k:1}, mods:[{k:0}], d:o => P('M28 262Q24 230 34 196','none','stroke="#8a5a3b" stroke-width="7"') + P('M34 196Q14 186 2 196M34 196Q50 182 66 192M34 196Q34 176 20 170M34 196Q50 196 58 210','none','stroke="#3f9a4a" stroke-width="6"') + (o.k ? C(30,202,4,'#8a5a3b')+C(38,202,4,'#8a5a3b') : '')},
+  ]},
+{ id:'cuisine', nom:'La cuisine', aide:'Le goûter est servi.',
+  fond: () => R(0,0,400,280,'#fff1d6',0,SS) + R(0,218,400,62,'#e3b37a',0,SS) + [40,90,140,190,240,290,340].map(x => L(x,218,x,280,'stroke="#c4935c" stroke-width="2"')).join('') + R(26,30,110,84,'#bfe6ff',0,'stroke="'+K+'" stroke-width="3"') + P('M26 96Q60 80 90 92T136 88V114H26Z','#8fd18a','stroke="none"') + R(26,30,110,84,'none',0,'stroke="'+K+'" stroke-width="3"') + R(200,108,180,8,'#b5763f',0,'stroke="'+K+'" stroke-width="2"') + R(150,196,200,10,'#b5763f',2,'stroke="'+K+'" stroke-width="2"') + L(166,206,166,262,'stroke="'+K+'" stroke-width="5"') + L(334,206,334,262,'stroke="'+K+'" stroke-width="5"'),
+  objets: [
+    {n:'croisillon', x:81, y:72, r:56, def:{}, mods:[{cache:1}], d:() => L(81,30,81,114,'stroke-width="3"') + L(26,72,136,72,'stroke-width="3"')},
+    {n:'rideau', x:146, y:72, r:48, def:{c:'#ff5c8a'}, mods:[{c:'#3f9a4a'}], d:o => P('M136 26H154Q148 70 156 118H140Z',o.c)},
+    {n:'horloge', x:178, y:55, r:14, def:{h:0}, mods:[{h:1}], d:o => C(178,52,18,'#fff') + L(178,52,178,40,'stroke-width="2.5"') + (o.h ? L(178,52,168,58,'stroke-width="2.5"') : L(178,52,188,52,'stroke-width="2.5"'))},
+    {n:'bocal', x:220, y:91, r:21, def:{c:'#ff8a3d'}, mods:[{c:'#9b5de5'},{cache:1}], d:o => R(210,80,20,28,'#ffffffaa',4) + R(212,90,16,16,o.c,3,SS) + R(209,76,22,6,'#b5763f',2)},
+    {n:'bocal 2', x:258, y:93, r:19, def:{c:'#e83b3b'}, mods:[{c:'#ffd23f'},{cache:1}], d:o => R(249,84,18,24,'#ffffffaa',4) + R(251,94,14,12,o.c,3,SS) + R(248,80,20,6,'#b5763f',2)},
+    {n:'bocal 3', x:298, y:89, r:24, def:{c:'#3f9a4a'}, mods:[{c:'#2a6fdb'},{cache:1}], d:o => R(287,76,22,32,'#ffffffaa',4) + R(289,88,18,18,o.c,3,SS) + R(286,72,24,6,'#b5763f',2)},
+    {n:'livre', x:353, y:93, r:21, def:{c:'#2a6fdb'}, mods:[{c:'#d93a0e'},{cache:1}], d:o => R(342,80,10,28,o.c,1) + R(354,84,10,24,'#ffd23f',1)},
+    {n:'lampe', x:268, y:35, r:16, def:{c:'#3f9a4a', a:0}, mods:[{c:'#d93a0e'},{a:1}], d:o => L(268,0,268,18) + P('M252 36Q268 12 284 36Z',o.c) + (o.a ? C(268,40,5,'#ffe680') : '')},
+    {n:'tasse', x:188, y:187, r:18, def:{c:'#2a6fdb'}, mods:[{c:'#ff5c8a'},{cache:1}], d:o => P('M176 180H194L192 196H178Z',o.c) + P('M194 184q7 0 6 6q-1 5-7 4','none')},
+    {n:'fruits', x:240, y:179, r:12, def:{c:'#e83b3b'}, mods:[{c:'#3f9a4a'}], d:o => C(240,182,9,o.c) + C(258,180,9,'#ff8a3d') + P('M246 172Q262 158 274 176','none','stroke="#ffd23f" stroke-width="7"') + P('M228 186H276Q272 198 252 198Q232 198 228 186Z','#fff')},
+    {n:'carafe', x:320, y:186, r:16, def:{e:1}, mods:[{e:0}], d:o => P('M308 196L310 168Q310 160 316 156V150H324V156Q330 160 330 168L332 196Z','#e8f6ff') + (o.e ? P('M309 178H331L332 196H308Z','#7cc6f2','stroke="none"') : '') + P('M308 196L310 168Q310 160 316 156V150H324V156Q330 160 330 168L332 196Z','none')},
+    {n:'chat', x:77, y:239, r:30, def:{c:'#ff8a3d', q:1}, mods:[{c:'#888'},{q:0}], d:o => G(70,240,chat(o.c,o.q))},
+    {n:'torchon', x:376, y:136, r:21, def:{c:'#e83b3b'}, mods:[{c:'#2a6fdb'},{cache:1}], d:o => R(368,120,16,32,'#fff',2) + R(368,128,16,4,o.c,0,SS) + R(368,140,16,4,o.c,0,SS) + R(368,120,16,32,'none',2)},
+    {n:'plante', x:373, y:217, r:15, def:{f:1}, mods:[{f:0}], d:o => P('M362 262L364 244H380L382 262Z','#d97a4a') + P('M372 244Q362 228 366 218M372 244Q384 230 380 220','none','stroke="#2f7d3a" stroke-width="4"') + (o.f ? C(366,216,5,'#ff5c8a')+C(380,218,5,'#ff5c8a') : '')},
+  ]},
+{ id:'ville', nom:'La ville la nuit', aide:'Tout le monde dort… presque.',
+  fond: () => R(0,0,400,280,'#1d2b53',0,SS) + R(0,236,400,44,'#3a3a4a',0,SS) + [20,80,140,200,260,320,380].map(x => R(x,256,30,4,'#ffd23f',0,SS)).join('') + R(20,120,70,116,'#4b5d8c',0,'stroke="'+K+'" stroke-width="2"') + R(110,80,80,156,'#56689a',0,'stroke="'+K+'" stroke-width="2"') + R(210,140,60,96,'#4b5d8c',0,'stroke="'+K+'" stroke-width="2"') + R(290,100,90,136,'#3f4f7d',0,'stroke="'+K+'" stroke-width="2"') + [[30,132],[60,132],[30,162],[60,192],[124,96],[150,96],[124,126],[124,156],[150,186],[176,156],[220,152],[246,182],[300,116],[330,146],[356,116],[300,176],[356,176]].map(([x,y]) => R(x,y,16,18,'#ffe680',0,SS)).join(''),
+  objets: [
+    {n:'lune', x:340, y:45, r:24, def:{p:1}, mods:[{p:0}], d:o => o.p ? P('M348 26A20 20 0 1 0 352 62A15 15 0 1 1 348 26Z','#fff4c2') : C(340,44,18,'#fff4c2')},
+    {n:'étoile', x:60, y:39, r:12, def:{}, mods:[{cache:1}], d:() => G(60,40,etoile())},
+    {n:'étoile 2', x:150, y:29, r:12, def:{}, mods:[{cache:1}], d:() => G(150,30,etoile())},
+    {n:'étoile 3', x:250, y:55, r:12, def:{}, mods:[{cache:1}], d:() => G(250,56,etoile())},
+    {n:'étoile 4', x:205, y:99, r:12, def:{}, mods:[{cache:1}], d:() => G(205,100,etoile('#ffe680',5))},
+    {n:'antenne', x:150, y:63, r:18, def:{}, mods:[{cache:1}], d:() => L(150,80,150,54) + L(140,62,160,62) + C(150,52,3,'#e83b3b')},
+    {n:'fenêtre', x:68, y:171, r:14, def:{c:'#4b5d8c'}, mods:[{c:'#ffe680'}], d:o => R(60,162,16,18,o.c,0,SS)},
+    {n:'fenêtre 2', x:158, y:135, r:14, def:{c:'#ffe680'}, mods:[{c:'#56689a'}], d:o => R(150,126,16,18,o.c,0,SS)},
+    {n:'fenêtre 3', x:338, y:215, r:14, def:{c:'#3f4f7d'}, mods:[{c:'#ffe680'}], d:o => R(330,206,16,18,o.c,0,SS)},
+    {n:'enseigne', x:240, y:212, r:16, def:{c:'#ff5c8a'}, mods:[{c:'#22d3ee'}], d:o => R(222,204,36,16,'#12332b',3) + `<text x="240" y="216.5" text-anchor="middle" font-size="10" font-weight="800" font-family="Figtree,sans-serif" fill="${o.c}" stroke="none">CAFÉ</text>`},
+    {n:'chat', x:243, y:129, r:18, def:{}, mods:[{cache:1}], d:() => G(240,130,chat('#111',1),.55)},
+    {n:'lampadaire', x:278, y:211, r:33, def:{a:1}, mods:[{a:0}], d:o => (o.a ? P('M270 196L260 236H296L286 196Z','#ffe68055',SS) : '') + L(278,236,278,192,'stroke-width="3"') + R(270,186,16,8,o.a?'#ffe680':'#777',2)},
+    {n:'voiture', x:121, y:238, r:39, def:{c:'#d93a0e'}, mods:[{c:'#3f9a4a'}], d:o => G(120,248,voiture(o.c))},
+    {n:'feu', x:370, y:207, r:13, def:{v:0}, mods:[{v:1}], d:o => L(370,236,370,224,'stroke-width="3"') + R(362,192,16,32,'#222',3) + C(370,200,4.5,o.v?'#553':'#e83b3b') + C(370,215,4.5,o.v?'#3fd16a':'#353')},
+    {n:'nuage', x:100, y:68, r:32, def:{}, mods:[{cache:1}], d:() => G(100,74,nuage('#6b7aa6'),.8)},
+  ]},
+{ id:'chambre', nom:'La chambre', aide:'Bien rangée… ou pas ?',
+  fond: () => R(0,0,400,280,'#dbe8ff',0,SS) + R(0,210,400,70,'#c58f5e',0,SS) + R(36,34,90,80,'#ffe9a8',0,'stroke="'+K+'" stroke-width="3"') + C(66,64,12,'#ffd23f',SS) + R(36,34,90,80,'none',0,'stroke="'+K+'" stroke-width="3"') + R(200,186,170,40,'#8a5a3b',4,'stroke="'+K+'" stroke-width="2"') + R(352,150,22,80,'#8a5a3b',3,'stroke="'+K+'" stroke-width="2"') + R(160,110,40,6,'#b5763f',0,'stroke="'+K+'" stroke-width="2"') + R(20,170,60,60,'#b5763f',3,'stroke="'+K+'" stroke-width="2"'),
+  objets: [
+    {n:'rideau', x:32, y:74, r:48, def:{c:'#9b5de5'}, mods:[{c:'#3f9a4a'}], d:o => P('M22 28H40Q34 70 42 120H24Z',o.c)},
+    {n:'rideau 2', x:131, y:74, r:50, def:{c:'#9b5de5'}, mods:[{cache:1}], d:o => P('M122 28H140V120H124Q130 70 122 28Z',o.c)},
+    {n:'croisillon', x:79, y:74, r:47, def:{}, mods:[{cache:1}], d:() => L(81,34,81,114,'stroke-width="3"') + L(36,74,126,74,'stroke-width="3"')},
+    {n:'tableau', x:280, y:69, r:24, def:{f:0}, mods:[{f:1}], d:o => R(252,46,56,46,'#fff',2) + (o.f ? C(280,69,14,'#2a6fdb') : P('M266 84L280 56L294 84Z','#2a6fdb'))},
+    {n:'oreiller', x:221, y:178, r:18, def:{c:'#fff'}, mods:[{c:'#ffd23f'}], d:o => R(204,170,34,16,o.c,7)},
+    {n:'couverture', x:302, y:192, r:54, def:{c:'#ff5c8a'}, mods:[{c:'#2a6fdb'}], d:o => R(250,180,104,24,o.c,6) + [266,290,314,338].map(x => C(x,192,3,'#fff','stroke="none"')).join('')},
+    {n:'livres', x:190, y:93, r:19, def:{n:3}, mods:[{n:2}], d:o => ['#d93a0e','#3f9a4a','#2a6fdb'].slice(0,o.n).map((c,i) => R(166+i*10,84-i*3,9,26+i*3,c,1)).join('')},
+    {n:'lampe', x:50, y:142, r:18, def:{c:'#ffd23f'}, mods:[{c:'#22d3ee'}], d:o => L(50,170,50,150,'stroke-width="3"') + P('M36 152L42 132H58L64 152Z',o.c) + R(42,168,16,4,K,1)},
+    {n:'réveil', x:70, y:161, r:12, def:{h:0}, mods:[{h:1}], d:o => C(70,160,8,'#fff') + L(70,160,70,155) + (o.h ? L(70,160,66,163) : L(70,160,74,160))},
+    {n:'plante', x:363, y:127, r:17, def:{c:'#3f9a4a'}, mods:[{c:'#9b5de5'}], d:o => P('M355 150L357 138H369L371 150Z','#d97a4a') + E(356,128,6,10,o.c,'transform="rotate(-25 356 128)"') + E(370,126,6,10,o.c,'transform="rotate(25 370 126)"')},
+    {n:'tapis', x:150, y:252, r:53, def:{c:'#22d3ee'}, mods:[{c:'#ff8a3d'}], d:o => E(150,252,52,14,o.c) + E(150,252,30,7,'#fff','stroke-width="1.5"')},
+    {n:'ballon', x:90, y:252, r:13, def:{c:'#d93a0e'}, mods:[{c:'#3f9a4a'},{cache:1}], d:o => C(90,252,9,o.c) + P('M81 250Q90 256 99 250','none','stroke-width="1.5"')},
+    {n:'chausson', x:232, y:256, r:13, def:{}, mods:[{cache:1}], d:() => E(232,256,10,5,'#ff5c8a')},
+    {n:'chausson 2', x:258, y:258, r:12, def:{c:'#ff5c8a'}, mods:[{c:'#2a6fdb'}], d:o => E(258,258,10,5,o.c)},
+    {n:'ampoule', x:200, y:26, r:12, def:{a:0}, mods:[{a:1}], d:o => L(200,0,200,18) + C(200,26,8,o.a?'#ffe680':'#fff')},
+  ]},
+{ id:'montagne', nom:'La ferme à la montagne', aide:'Grand air et vaches.',
+  fond: () => R(0,0,400,280,'#c6ecff',0,SS) + P('M-20 180L90 60L200 180Z','#8a99b8','stroke="'+K+'" stroke-width="2"') + P('M130 180L250 40L380 180Z','#7a89aa','stroke="'+K+'" stroke-width="2"') + P('M0 170Q200 150 400 172V280H0Z','#7cc96d',SS) + E(90,250,60,14,'#7cc6f2','stroke="'+K+'" stroke-width="2"') + R(270,170,70,52,'#c0392b',0,'stroke="'+K+'" stroke-width="2"'),
+  objets: [
+    {n:'neige', x:250, y:53, r:23, def:{}, mods:[{cache:1}], d:() => P('M250 40L268 61L258 58L250 66L242 58L232 61Z','#fff')},
+    {n:'neige 2', x:90, y:72, r:21, def:{}, mods:[{cache:1}], d:() => P('M90 60L106 80L97 77L90 84L83 77L74 80Z','#fff')},
+    {n:'soleil', x:350, y:40, r:35, def:{c:'#ffd23f',n:8}, mods:[{c:'#ff8a3d'},{n:4}], d:o => G(350,40,soleil(o.c,o.n,16))},
+    {n:'nuage', x:150, y:31, r:33, def:{}, mods:[{cache:1}], d:() => G(150,38,nuage(),.8)},
+    {n:'oiseau', x:300, y:88, r:15, def:{}, mods:[{cache:1}], d:() => G(300,90,oiseau(),.9)},
+    {n:'sapin', x:28, y:181, r:35, def:{c:'#2f7d3a'}, mods:[{c:'#9bd36b'}], d:o => G(28,192,sapin(o.c),.8)},
+    {n:'sapin 2', x:370, y:191, r:36, def:{}, mods:[{cache:1}], d:() => G(370,198,sapin('#2f7d3a'),.8)},
+    {n:'toit', x:305, y:155, r:45, def:{c:'#5b3a29'}, mods:[{c:'#2a6fdb'}], d:o => P('M262 172L305 138L348 172Z',o.c)},
+    {n:'porte', x:305, y:206, r:25, def:{c:'#fff'}, mods:[{c:'#ffd23f'}], d:o => R(292,190,26,32,'#8a2a1f') + L(292,190,318,222,'stroke="'+o.c+'" stroke-width="3"') + L(318,190,292,222,'stroke="'+o.c+'" stroke-width="3"') + R(292,190,26,32,'none')},
+    {n:'lucarne', x:305, y:160, r:12, def:{}, mods:[{cache:1}], d:() => C(305,160,5,'#ffe680')},
+    {n:'vache', x:170, y:219, r:16, def:{t:1}, mods:[{t:0}], d:o => E(170,220,22,13,'#fff') + (o.t ? E(164,216,6,5,K,SS)+E(178,224,5,4,K,SS) : '') + L(156,231,156,242,'stroke-width="3"') + L(184,231,184,242,'stroke-width="3"') + E(196,212,8,7,'#fff') + E(200,216,5,3,'#ffb0c6')},
+    {n:'poule', x:235, y:248, r:17, def:{c:'#fff'}, mods:[{c:'#b5763f'},{cache:1}], d:o => E(232,252,9,7,o.c) + C(240,245,4.5,o.c) + P('M244 245l4 1l-4 2z','#ff8a3d','stroke-width="1"') + P('M238 240l2-3l2 3z','#e83b3b','stroke-width="1"')},
+    {n:'clôture', x:225, y:196, r:16, def:{}, mods:[{cache:1}], d:() => R(221,184,8,24,'#fff7e8',1)},
+    {n:'barque', x:96, y:249, r:20, def:{c:'#ffd23f'}, mods:[{c:'#d93a0e'},{cache:1}], d:o => P('M80 244H112L106 254H86Z',o.c)},
+    {n:'fleur', x:30, y:250, r:18, def:{c:'#ff5c8a'}, mods:[{c:'#9b5de5'},{cache:1}], d:o => G(30,248,fleur(o.c,16))},
+  ]},
+];
+/* Les poteaux de la clôture (fixes) sont ajoutés au fond de deux scènes */
+SCENES[0].fond = (f => () => f() + [130,142,166,178].map(x => R(x,190,8,26,'#fff7e8',1,'stroke="'+K+'" stroke-width="2"')).join('') + R(126,196,64,5,'#fff7e8',0,'stroke="'+K+'" stroke-width="2"'))(SCENES[0].fond);
+SCENES[5].fond = (f => () => f() + [201,213,237,249].map(x => R(x,184,8,24,'#fff7e8',1,'stroke="'+K+'" stroke-width="2"')).join('') + R(196,190,64,5,'#fff7e8',0,'stroke="'+K+'" stroke-width="2"'))(SCENES[5].fond);
+
+function dessin(sc, mods) {
+  const objets = sc.objets.map((ob,i) => { const o = {...ob.def, ...((mods && mods[i]) || {})}; return o.cache ? '' : ob.d(o); }).join('');
+  return sc.fond() + `<g stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${objets}</g>`;
+}
+const svg = (inner, id='', label='') => `<svg ${id ? `id="${id}"` : ''} viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(label)}">${inner}</svg>`;
+
+/* ---------- sauvegarde (records), facultative ---------- */
+const lire = () => { try { return JSON.parse(localStorage.getItem('diff7')) || {}; } catch { return {}; } };
+const ecrire = o => { try { localStorage.setItem('diff7', JSON.stringify(o)); } catch {} };
+const temps = s => { s = Math.floor(s); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+let avisT; const avis = t => { $('avis').textContent = t; clearTimeout(avisT); avisT = setTimeout(() => $('avis').textContent = '', 1800); };
+const hasard = a => a[Math.floor(Math.random()*a.length)];
+
+/* ---------- menu ---------- */
+function menu() {
+  stop(); const rec = lire();
+  $('app').innerHTML = `<div class="ligne"><a class="retour" href="./">← Qui est l'imposteur ?</a></div>
+<h1>Le jeu des 7 différences</h1>
+<p>Deux dessins presque pareils. Clique sur les 7 différences, sur l'un ou l'autre. Une erreur coûte 5 secondes, un indice t'enlève une étoile. Les différences changent à chaque partie.</p>
+<div class="niveaux">${SCENES.map((sc,i) => { const r = rec[sc.id]; return `<button class="niveau" data-n="${i}">${svg(dessin(sc), '', sc.nom)}<b>${esc(sc.nom)}</b><small>${r ? '★'.repeat(r.e) + '☆'.repeat(3-r.e) + ' · record ' + temps(r.t) : esc(sc.aide)}</small></button>`; }).join('')}</div>`;
+  document.querySelectorAll('.niveau').forEach(b => b.onclick = () => jouer(+b.dataset.n));
+}
+
+/* ---------- partie ---------- */
+let J = null, minuteur = null;
+function stop() { clearInterval(minuteur); minuteur = null; }
+function tirer(sc) {
+  const ordre = sc.objets.map((_,i) => i).sort(() => Math.random() - .5), pris = [];
+  for (const i of ordre) {
+    const a = sc.objets[i];
+    if (pris.every(j => { const b = sc.objets[j]; return Math.hypot(a.x-b.x, a.y-b.y) >= a.r + b.r - 6; })) pris.push(i);
+    if (pris.length === 7) break;
+  }
+  return pris.map(i => ({i, m: hasard(sc.objets[i].mods), cote: Math.random() < .5 ? 0 : 1, vu: 0}));
+}
+function jouer(n) {
+  stop(); const sc = SCENES[n];
+  J = {n, sc, diffs: tirer(sc), debut: Date.now(), penal: 0, erreurs: 0, indices: 0, fini: false};
+  const mods = [{}, {}]; J.diffs.forEach(d => mods[d.cote][d.i] = d.m);
+  $('app').innerHTML = `<div class="ligne"><button id="menu">← Niveaux</button><h2 class="pousse" style="text-align:right">${esc(sc.nom)}</h2></div>
+<div class="barre"><div><span class="chiffre" id="chrono">0:00</span></div><div class="points" id="pts" aria-label="Différences trouvées"></div><span id="compte">0 / 7</span>
+<button class="pousse" id="indice">Indice</button><button id="abandon">Voir les réponses</button></div>
+<div class="plateau">${svg(dessin(sc, mods[0]) + '<g class="marques"></g>', 'g', sc.nom + ', dessin de gauche')}${svg(dessin(sc, mods[1]) + '<g class="marques"></g>', 'd', sc.nom + ', dessin de droite')}</div>
+<p class="aide">Astuce : regarde les couleurs, les objets qui disparaissent et les petits détails.</p>`;
+  $('menu').onclick = menu; $('indice').onclick = indice; $('abandon').onclick = abandon;
+  ['g','d'].forEach(id => $(id).addEventListener('pointerdown', clic));
+  points(); minuteur = setInterval(chrono, 250);
+}
+const ecoule = () => (Date.now() - J.debut) / 1000 + J.penal;
+function chrono() { if ($('chrono')) $('chrono').textContent = temps(ecoule()); }
+function points() {
+  const n = J.diffs.filter(d => d.vu).length;
+  $('pts').innerHTML = J.diffs.map((_,i) => `<i class="${i < n ? 'ok' : ''}"></i>`).join('');
+  $('compte').textContent = n + ' / 7';
+}
+function marquer(d, cls='rond') {
+  const ob = J.sc.objets[d.i];
+  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<circle class="${cls}" cx="${ob.x}" cy="${ob.y}" r="${ob.r + 4}"/>`));
+}
+function clic(e) {
+  if (J.fini) return;
+  const s = e.currentTarget, pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(s.getScreenCTM().inverse());
+  const marge = 8 * 400 / s.getBoundingClientRect().width;  // un peu de tolérance au doigt
+  const d = J.diffs.filter(d => !d.vu).find(d => { const ob = J.sc.objets[d.i]; return Math.hypot(p.x - ob.x, p.y - ob.y) <= ob.r + marge; });
+  if (d) { d.vu = 1; marquer(d); points(); if (J.diffs.every(d => d.vu)) fin(true); return; }
+  if (J.diffs.some(d => d.vu && Math.hypot(p.x - J.sc.objets[d.i].x, p.y - J.sc.objets[d.i].y) <= J.sc.objets[d.i].r + marge)) return; // déjà trouvée
+  J.erreurs++; J.penal += 5; chrono(); avis('Raté ! +5 secondes');
+  const x = p.x.toFixed(1), y = p.y.toFixed(1), id = 'r' + Date.now();
+  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<g class="rate ${id}"><line x1="${x-8}" y1="${y-8}" x2="${+x+8}" y2="${+y+8}"/><line x1="${+x+8}" y1="${y-8}" x2="${x-8}" y2="${+y+8}"/></g>`));
+  setTimeout(() => document.querySelectorAll('.' + id).forEach(n => n.remove()), 850);
+}
+function indice() {
+  if (J.fini) return;
+  const reste = J.diffs.filter(d => !d.vu); if (!reste.length) return;
+  J.indices++; const d = hasard(reste), ob = J.sc.objets[d.i];
+  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<circle class="indice" cx="${ob.x}" cy="${ob.y}" r="${ob.r + 22}"/>`));
+  setTimeout(() => document.querySelectorAll('.indice').forEach(n => n.remove()), 2100);
+  avis('Regarde dans le cercle jaune');
+}
+function abandon() {
+  if (J.fini) return;
+  J.diffs.filter(d => !d.vu).forEach(d => marquer(d, 'rond donne'));
+  fin(false);
+}
+function fin(gagne) {
+  J.fini = true; stop(); const t = ecoule();
+  if (!gagne) { $('indice').disabled = true; $('abandon').disabled = true;
+    $('app').insertAdjacentHTML('beforeend', `<div class="ligne"><button class="fort" id="rejouer">Rejouer</button><button id="menu2">Autres niveaux</button></div>`);
+    $('rejouer').onclick = () => jouer(J.n); $('menu2').onclick = menu; avis('Les différences manquantes sont entourées en bleu'); return; }
+  const e = Math.max(1, 3 - (J.indices > 0 ? 1 : 0) - (J.erreurs > 3 ? 1 : 0) - (t > 120 ? 1 : 0));
+  const rec = lire(), ancien = rec[J.sc.id], record = !ancien || t < ancien.t;
+  rec[J.sc.id] = {t: ancien ? Math.min(ancien.t, t) : t, e: ancien ? Math.max(ancien.e, e) : e}; ecrire(rec);
+  const suivant = (J.n + 1) % SCENES.length;
+  setTimeout(() => {
+    document.body.insertAdjacentHTML('beforeend', `<div class="voile" id="voile"><div class="carte" role="dialog" aria-modal="true" aria-labelledby="bravo">
+<h2 id="bravo">Bravo !</h2><div class="etoiles" aria-label="${e} étoile${e>1?'s':''} sur 3">${'★'.repeat(e)}<span class="vide">${'★'.repeat(3-e)}</span></div>
+<div class="stats"><div><b>${temps(t)}</b>temps</div><div><b>${J.erreurs}</b>erreur${J.erreurs>1?'s':''}</div><div><b>${J.indices}</b>indice${J.indices>1?'s':''}</div></div>
+<p>${record ? 'Nouveau record sur ce niveau !' : 'Ton record : ' + temps(ancien.t)}</p>
+<button class="fort" id="suite">Niveau suivant : ${esc(SCENES[suivant].nom)}</button><div class="ligne" style="justify-content:center"><button id="encore">Rejouer ce niveau</button><button id="niv">Niveaux</button></div></div></div>`);
+    const ferme = f => () => { $('voile').remove(); f(); };
+    $('suite').onclick = ferme(() => jouer(suivant)); $('encore').onclick = ferme(() => jouer(J.n)); $('niv').onclick = ferme(menu); $('suite').focus();
+  }, 600);
+}
+menu();
+</script>
+</body>
+</html>
