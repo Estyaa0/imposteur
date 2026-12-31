@@ -47,6 +47,15 @@ button.fort{background:var(--ink);color:var(--blanc)}button:active{transform:tra
 .etoiles{font-size:44px;letter-spacing:6px;line-height:1;color:var(--feu)}.etoiles .vide{color:#12332b40}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats div{background:var(--blanc);border-radius:12px;padding:8px}.stats b{display:block;font-family:var(--titre);font-size:24px;font-weight:400}
 .aide{font-size:15px;opacity:.85}
+.cadre{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:#fff}
+.cadre canvas{display:block;width:100%;height:auto}
+.cadre svg{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:none}
+.rond,.indice,.rate{vector-effect:non-scaling-stroke}
+.niveau img{width:100%;aspect-ratio:400/280;object-fit:cover;display:block;border-radius:10px;border:2px solid var(--ink)}
+.modes{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;width:fit-content}
+.modes button{border:0;border-radius:0;min-height:42px}.modes button[aria-pressed=true]{background:var(--ink);color:var(--blanc)}
+.badge{font:800 13px Figtree,sans-serif;background:var(--feu);color:#fff;border-radius:999px;padding:2px 10px;vertical-align:middle}
+h2 small.badge{margin-left:6px}
 </style>
 </head>
 <body>
@@ -208,100 +217,197 @@ function dessin(sc, mods) {
 }
 const svg = (inner, id='', label='') => `<svg ${id ? `id="${id}"` : ''} viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(label)}">${inner}</svg>`;
 
+/* ---------- photos retouchées (Wikimedia Commons, licences libres ; les retouches sont faites ici, dans le jeu) ---------- */
+const BASE = 'https://upload.wikimedia.org/wikipedia/commons/thumb/';
+const PHOTOS = [
+{id:'marche', nom:'Le marché aux fruits', f:'3/34/Outdoor_market_fruit_stall_Market_Place_Romford_London_01.jpg', h:600, auteur:'Acabashi', lic:'CC BY-SA 4.0', edits:[
+ {op:'teinte',x:230,y:249,w:70,h:55,deg:70},{op:'teinte',x:620,y:345,w:80,h:40,deg:210},{op:'teinte',x:610,y:230,w:90,h:55,deg:100},
+ {op:'clone',x:275,y:412,w:55,h:65,sx:212,sy:412},{op:'miroir',x:455,y:505,w:140,h:45},{op:'teinte',x:270,y:500,w:60,h:50,deg:160},
+ {op:'teinte',x:395,y:290,w:70,h:50,deg:120},{op:'teinte',x:450,y:340,w:90,h:70,deg:-45},{op:'clone',x:225,y:190,w:34,h:32,sx:358,sy:136},
+ {op:'teinte',x:525,y:190,w:55,h:45,deg:70}]},
+{id:'legumes', nom:'L\'étal de légumes', f:'2/24/Outdoor_market_fruit_and_vegetable_stall_Market_Place_Romford_London_01.jpg', h:600, auteur:'Acabashi', lic:'CC BY-SA 4.0', edits:[
+ {op:'teinte',x:68,y:282,w:62,h:38,deg:180},{op:'clone',x:203,y:283,w:56,h:42,sx:278,sy:283},{op:'teinte',x:370,y:128,w:62,h:42,deg:120},
+ {op:'miroir',x:185,y:240,w:145,h:36,dur:.75},{op:'teinte',x:645,y:150,w:85,h:62,deg:-35},{op:'teinte',x:660,y:68,w:58,h:42,deg:100},
+ {op:'clone',x:578,y:148,w:58,h:48,sx:515,sy:160},{op:'miroir',x:588,y:283,w:80,h:36,dur:.75},{op:'teinte',x:232,y:58,w:62,h:46,deg:50},
+ {op:'teinte',x:512,y:78,w:54,h:42,deg:-100}]},
+{id:'livres', nom:'La bibliothèque', f:'7/73/Part_of_a_bookshelf_containing_books_by_ancient_philosophers_%281.1%29.jpg', h:534, auteur:'Roman Eisele', lic:'CC BY-SA 4.0', edits:[
+ {op:'teinte',x:353,y:228,w:19,h:130,deg:190,r:2},{op:'teinte',x:453,y:158,w:42,h:202,deg:120,r:2},{op:'teinte',x:347,y:0,w:42,h:123,deg:200,r:2},
+ {op:'miroir',x:612,y:490,w:106,h:40,r:3},{op:'teinte',x:535,y:383,w:48,h:152,deg:200,r:2},{op:'teinte',x:552,y:186,w:20,h:174,deg:150,r:2},
+ {op:'teinte',x:322,y:163,w:30,h:197,deg:170,sat:1.5,r:2},{op:'teinte',x:477,y:405,w:58,h:129,lum:2.2,r:2},{op:'miroir',x:63,y:436,w:80,h:34,r:3}]},
+{id:'confiserie', nom:'La confiserie', f:'3/35/Sweet_Shop_in_Area_Colony_Bhopal_6.jpg', h:600, auteur:'Suyash.dwivedi', lic:'CC BY-SA 4.0', edits:[
+ {op:'clone',x:345,y:190,w:52,h:60,sx:398,sy:190,r:4},{op:'teinte',x:447,y:205,w:85,h:42,deg:120,r:3},{op:'teinte',x:582,y:104,w:66,h:56,deg:120,r:2},
+ {op:'teinte',x:694,y:111,w:38,h:53,deg:200,r:2},{op:'teinte',x:504,y:288,w:44,h:54,deg:120},{op:'teinte',x:546,y:376,w:66,h:50,deg:140},
+ {op:'teinte',x:664,y:346,w:50,h:66,deg:240,r:2},{op:'miroir',x:464,y:293,w:44,h:32,r:3},{op:'clone',x:580,y:20,w:66,h:32,sx:512,sy:20},
+ {op:'clone',x:438,y:472,w:58,h:32,sx:383,sy:472},{op:'teinte',x:158,y:42,w:95,h:88,deg:80,r:2}]},
+{id:'bureau', nom:'Le bureau en désordre', f:'d/d4/Gfp-office-desk-area.jpg', h:513, auteur:'Yinan Chen', lic:'Domaine public', edits:[
+ {op:'teinte',x:338,y:393,w:70,h:38,deg:200},{op:'clone',x:527,y:368,w:104,h:52,sx:600,sy:420},{op:'teinte',x:103,y:468,w:88,h:45,deg:120},
+ {op:'teinte',x:163,y:300,w:92,h:96,deg:-60},{op:'teinte',x:452,y:298,w:136,h:44,deg:180},{op:'teinte',x:533,y:226,w:128,h:56,deg:140},
+ {op:'teinte',x:721,y:226,w:32,h:58,deg:120},{op:'teinte',x:475,y:380,w:90,h:66,deg:150},{op:'miroir',x:676,y:440,w:118,h:66,r:4}]},
+{id:'port', nom:'Le port de pêche', f:'3/37/DFC_1510_Colorful_fishing_boats_bob_gently_in_a_busy_coastal_harbor_beside_a_small_seaside_village.jpg', h:533, auteur:'PattayaPatrol', lic:'CC BY-SA 4.0', edits:[
+ {op:'teinte',x:127,y:306,w:146,h:44,deg:120,dur:.7},{op:'clone',x:500,y:412,w:24,h:46,sx:530,sy:412},{op:'clone',x:391,y:396,w:38,h:26,sx:432,sy:398},
+ {op:'teinte',x:608,y:260,w:54,h:34,deg:120},{op:'teinte',x:720,y:62,w:80,h:80,lum:.8,r:3},{op:'miroir',x:574,y:310,w:66,h:22,r:2},
+ {op:'teinte',x:128,y:212,w:64,h:44,deg:200},{op:'teinte',x:163,y:186,w:52,h:30,deg:150},{op:'clone',x:198,y:50,w:36,h:26,sx:242,sy:24}]},
+{id:'egypte', nom:'La boutique égyptienne', f:'3/3e/Shop_in_the_Carrousel_du_Louvre_3.jpg', h:600, auteur:'Neoclassicism Enthusiast', lic:'CC BY-SA 4.0', edits:[
+ {op:'teinte',x:82,y:33,w:128,h:68,deg:180,dur:.7},{op:'teinte',x:721,y:173,w:66,h:118,deg:160},{op:'clone',x:774,y:133,w:26,h:48,sx:738,sy:133},
+ {op:'teinte',x:576,y:438,w:46,h:76,deg:200,r:3},{op:'teinte',x:487,y:375,w:80,h:74,deg:120,r:2},{op:'miroir',x:104,y:468,w:92,h:120,r:3},
+ {op:'teinte',x:46,y:328,w:58,h:86,deg:160},{op:'teinte',x:199,y:216,w:58,h:80,lum:.45},{op:'clone',x:572,y:222,w:26,h:80,sx:550,sy:222,r:3}]},
+{id:'sienne', nom:'Les céramiques de Sienne', f:'f/fa/Italy%2C_Siena%2C_souvenir_shop_on_Via_del_Capitano_2021-09-24_12-44-22.jpg', h:532, auteur:'Berthold Werner', lic:'CC BY-SA 4.0', edits:[
+ {op:'clone',x:206,y:132,w:46,h:52,sx:160,sy:68},{op:'clone',x:318,y:55,w:42,h:42,sx:209,sy:279},{op:'teinte',x:349,y:97,w:78,h:78,deg:150},
+ {op:'teinte',x:562,y:424,w:62,h:66,deg:-60,r:3},{op:'miroir',x:349,y:184,w:48,h:48},{op:'clone',x:440,y:104,w:36,h:26,sx:440,sy:72,r:4},
+ {op:'teinte',x:436,y:381,w:78,h:74,deg:180},{op:'teinte',x:604,y:75,w:116,h:82,deg:120,dur:.75},{op:'teinte',x:611,y:400,w:72,h:100,lum:.6},
+ {op:'teinte',x:220,y:326,w:46,h:46,deg:120,r:2},{op:'clone',x:351,y:417,w:34,h:38,sx:351,sy:468}]},
+];
+const urlPhoto = (p, w=1280) => BASE + p.f + '/' + w + 'px-' + p.f.split('/')[2];
+
+/* Moteur de retouche : effacer ou dupliquer (clone), changer la couleur (teinte), retourner (miroir) */
+function toile(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function morceau(src,sx,sy,w,h,flip){const t=toile(w,h),tx=t.getContext('2d');if(flip){tx.translate(w,0);tx.scale(-1,1);}tx.drawImage(src,sx,sy,w,h,0,0,w,h);return t;}
+function adoucir(t,dur){const tx=t.getContext('2d'),w=t.width,h=t.height;tx.setTransform(1,0,0,1,0,0);tx.globalCompositeOperation='destination-in';tx.translate(w/2,h/2);tx.scale(w/2,h/2);const g=tx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#000');g.addColorStop(dur,'#000');g.addColorStop(1,'rgba(0,0,0,0)');tx.fillStyle=g;tx.fillRect(-1,-1,2,2);return t;}
+function bordure(t,f){const tx=t.getContext('2d'),w=t.width,h=t.height,d=tx.getImageData(0,0,w,h),p=d.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=Math.min(1,Math.min(x+.5,y+.5,w-x-.5,h-y-.5)/f);p[(y*w+x)*4+3]*=k;}tx.putImageData(d,0,0);return t;}
+function teinter(t,deg,sat,lum){const tx=t.getContext('2d'),d=tx.getImageData(0,0,t.width,t.height),p=d.data,a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+const m=[.213+c*.787-s*.213,.715-c*.715-s*.715,.072-c*.072+s*.928,.213-c*.213+s*.143,.715+c*.285+s*.140,.072-c*.072-s*.283,.213-c*.213-s*.787,.715-c*.715+s*.715,.072+c*.928+s*.072];
+for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];let R=m[0]*r+m[1]*g+m[2]*b,G=m[3]*r+m[4]*g+m[5]*b,B=m[6]*r+m[7]*g+m[8]*b;if(sat){const L=.3*R+.59*G+.11*B;R=L+(R-L)*sat;G=L+(G-L)*sat;B=L+(B-L)*sat;}if(lum){R*=lum;G*=lum;B*=lum;}p[i]=R;p[i+1]=G;p[i+2]=B;}tx.putImageData(d,0,0);return t;}
+function retoucher(img,W,H,edits){const base=toile(W,H);base.getContext('2d').drawImage(img,0,0,W,H);const c=toile(W,H),x=c.getContext('2d');x.drawImage(base,0,0);
+ for(const e of edits){let t;
+  if(e.op==='clone')t=morceau(base,e.sx,e.sy,e.w,e.h,e.flip);
+  else if(e.op==='teinte')t=teinter(morceau(base,e.x,e.y,e.w,e.h),e.deg||0,e.sat,e.lum);
+  else t=morceau(base,e.x,e.y,e.w,e.h,1);
+  t=e.r?bordure(t,e.r):adoucir(t,e.dur??.55);
+  x.drawImage(t,e.x,e.y);}
+ return c;}
+
 /* ---------- sauvegarde (records), facultative ---------- */
 const lire = () => { try { return JSON.parse(localStorage.getItem('diff7')) || {}; } catch { return {}; } };
 const ecrire = o => { try { localStorage.setItem('diff7', JSON.stringify(o)); } catch {} };
-const temps = s => { s = Math.floor(s); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+const temps = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
 let avisT; const avis = t => { $('avis').textContent = t; clearTimeout(avisT); avisT = setTimeout(() => $('avis').textContent = '', 1800); };
 const hasard = a => a[Math.floor(Math.random()*a.length)];
+let MODE = 'normal'; try { MODE = localStorage.getItem('diff7mode') === 'difficile' ? 'difficile' : 'normal'; } catch {}
+const DUR = () => MODE === 'difficile';
+const LIMITE = 180;
+/* liste unique des niveaux : d'abord les photos, puis les dessins */
+const NIVEAUX = [...PHOTOS.map(p => ({type:'photo', id:'photo-'+p.id, nom:p.nom, p})), ...SCENES.map(sc => ({type:'dessin', id:sc.id, nom:sc.nom, sc}))];
+const cle = nv => nv.id + (DUR() ? ':dur' : '');
+const etoilesTxt = r => r ? '★'.repeat(r.e) + '☆'.repeat(3-r.e) + ' · record ' + temps(r.t) : '';
 
 /* ---------- menu ---------- */
 function menu() {
   stop(); const rec = lire();
+  const carte = (nv, i) => { const r = rec[cle(nv)]; const vignette = nv.type === 'photo' ? `<img src="${urlPhoto(nv.p, 500)}" alt="" loading="lazy" crossorigin="anonymous">` : svg(dessin(nv.sc), '', nv.nom);
+    return `<button class="niveau" data-n="${i}">${vignette}<b>${esc(nv.nom)}</b><small>${r ? etoilesTxt(r) : nv.type === 'photo' ? 'Photo retouchée' : esc(nv.sc.aide)}</small></button>`; };
   $('app').innerHTML = `<div class="ligne"><a class="retour" href="./">← Qui est l'imposteur ?</a></div>
 <h1>Le jeu des 7 différences</h1>
-<p>Deux dessins presque pareils. Clique sur les 7 différences, sur l'un ou l'autre. Une erreur coûte 5 secondes, un indice t'enlève une étoile. Les différences changent à chaque partie.</p>
-<div class="niveaux">${SCENES.map((sc,i) => { const r = rec[sc.id]; return `<button class="niveau" data-n="${i}">${svg(dessin(sc), '', sc.nom)}<b>${esc(sc.nom)}</b><small>${r ? '★'.repeat(r.e) + '☆'.repeat(3-r.e) + ' · record ' + temps(r.t) : esc(sc.aide)}</small></button>`; }).join('')}</div>`;
+<p>Deux images presque pareilles. Clique sur les 7 différences, sur l'une ou l'autre. Les différences changent à chaque partie.</p>
+<div class="modes" role="group" aria-label="Difficulté"><button data-m="normal" aria-pressed="${!DUR()}">Normal</button><button data-m="difficile" aria-pressed="${DUR()}">Difficile</button></div>
+<p class="aide">${DUR() ? 'Difficile : pas d\'indice, une erreur coûte 15 secondes, il faut viser juste, et tu as 3 minutes.' : 'Normal : une erreur coûte 5 secondes, un indice t\'enlève une étoile.'}</p>
+<h2>Photos retouchées <small class="badge">plus dur</small></h2>
+<div class="niveaux">${NIVEAUX.map((nv,i) => nv.type === 'photo' ? carte(nv,i) : '').join('')}</div>
+<h2>Dessins</h2>
+<div class="niveaux">${NIVEAUX.map((nv,i) => nv.type === 'dessin' ? carte(nv,i) : '').join('')}</div>
+<p class="aide">Photos : Wikimedia Commons, licences libres, retouchées pour le jeu. <a href="credits.html#differences" target="_blank" rel="noopener">Crédits photos</a></p>`;
   document.querySelectorAll('.niveau').forEach(b => b.onclick = () => jouer(+b.dataset.n));
+  document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('diff7mode', MODE); } catch {} menu(); });
 }
 
 /* ---------- partie ---------- */
 let J = null, minuteur = null;
 function stop() { clearInterval(minuteur); minuteur = null; }
-function tirer(sc) {
-  const ordre = sc.objets.map((_,i) => i).sort(() => Math.random() - .5), pris = [];
-  for (const i of ordre) {
-    const a = sc.objets[i];
-    if (pris.every(j => { const b = sc.objets[j]; return Math.hypot(a.x-b.x, a.y-b.y) >= a.r + b.r - 6; })) pris.push(i);
-    if (pris.length === 7) break;
-  }
-  return pris.map(i => ({i, m: hasard(sc.objets[i].mods), cote: Math.random() < .5 ? 0 : 1, vu: 0}));
+const recouvre = (a, b, pad) => !(a.cx + a.rx + pad < b.cx - b.rx || b.cx + b.rx + pad < a.cx - a.rx || a.cy + a.ry + pad < b.cy - b.ry || b.cy + b.ry + pad < a.cy - a.ry);
+function tirer(cands) {           // cands : [{z:{cx,cy,rx,ry}, ...}] → 7 différences qui ne se touchent pas
+  const ordre = cands.map((_,i) => i).sort(() => Math.random() - .5), pris = [];
+  for (const i of ordre) { if (pris.every(j => !recouvre(cands[i].z, cands[j].z, 4))) pris.push(i); if (pris.length === 7) break; }
+  return pris.map(i => ({...cands[i], cote: Math.random() < .5 ? 0 : 1, vu: 0}));
 }
-function jouer(n) {
-  stop(); const sc = SCENES[n];
-  J = {n, sc, diffs: tirer(sc), debut: Date.now(), penal: 0, erreurs: 0, indices: 0, fini: false};
-  const mods = [{}, {}]; J.diffs.forEach(d => mods[d.cote][d.i] = d.m);
-  $('app').innerHTML = `<div class="ligne"><button id="menu">← Niveaux</button><h2 class="pousse" style="text-align:right">${esc(sc.nom)}</h2></div>
-<div class="barre"><div><span class="chiffre" id="chrono">0:00</span></div><div class="points" id="pts" aria-label="Différences trouvées"></div><span id="compte">0 / 7</span>
-<button class="pousse" id="indice">Indice</button><button id="abandon">Voir les réponses</button></div>
-<div class="plateau">${svg(dessin(sc, mods[0]) + '<g class="marques"></g>', 'g', sc.nom + ', dessin de gauche')}${svg(dessin(sc, mods[1]) + '<g class="marques"></g>', 'd', sc.nom + ', dessin de droite')}</div>
+function entete(nv) {
+  return `<div class="ligne"><button id="menu">← Niveaux</button><h2 class="pousse" style="text-align:right">${esc(nv.nom)}</h2></div>
+<div class="barre"><div><span class="chiffre" id="chrono">${DUR() ? temps(LIMITE) : '0:00'}</span></div><div class="points" id="pts" aria-label="Différences trouvées"></div><span id="compte">0 / 7</span>
+${DUR() ? '<span class="pousse"></span>' : '<button class="pousse" id="indice">Indice</button>'}<button id="abandon">Voir les réponses</button></div>`;
+}
+async function jouer(n) {
+  stop(); const nv = NIVEAUX[n];
+  J = {n, nv, debut: 0, penal: 0, erreurs: 0, indices: 0, fini: true, W: 400, H: 280};
+  if (nv.type === 'dessin') {
+    const sc = nv.sc;
+    J.diffs = tirer(sc.objets.map((ob,i) => ({i, m: hasard(ob.mods), z: {cx: ob.x, cy: ob.y, rx: ob.r, ry: ob.r}})));
+    const mods = [{}, {}]; J.diffs.forEach(d => mods[d.cote][d.i] = d.m);
+    $('app').innerHTML = entete(nv) + `<div class="plateau">${svg(dessin(sc, mods[0]) + '<g class="marques"></g>', 'g', nv.nom + ', dessin de gauche')}${svg(dessin(sc, mods[1]) + '<g class="marques"></g>', 'd', nv.nom + ', dessin de droite')}</div>
 <p class="aide">Astuce : regarde les couleurs, les objets qui disparaissent et les petits détails.</p>`;
-  $('menu').onclick = menu; $('indice').onclick = indice; $('abandon').onclick = abandon;
+  } else {
+    const p = nv.p; J.W = 800; J.H = p.h;
+    J.diffs = tirer(p.edits.map(e => ({e, z: {cx: e.x + e.w/2, cy: e.y + e.h/2, rx: e.w/2, ry: e.h/2}})));
+    const vue = id => `<div class="cadre"><canvas id="c${id}" width="800" height="${p.h}" aria-hidden="true"></canvas><svg id="${id}" viewBox="0 0 800 ${p.h}" role="img" aria-label="${esc(nv.nom)}, photo ${id === 'g' ? 'de gauche' : 'de droite'}"><g class="marques"></g></svg></div>`;
+    $('app').innerHTML = entete(nv) + `<div class="plateau">${vue('g')}${vue('d')}</div><p class="aide" id="etat">Chargement de la photo…</p>`;
+    try {
+      const img = new Image(); img.crossOrigin = 'anonymous'; img.src = urlPhoto(p); await img.decode();
+      if (J.nv !== nv) return;
+      ['g','d'].forEach((id, cote) => $('c'+id).getContext('2d').drawImage(retoucher(img, 800, p.h, J.diffs.filter(d => d.cote === cote).map(d => d.e)), 0, 0));
+      $('etat').textContent = 'Astuce : couleurs changées, objets effacés ou ajoutés, inscriptions à l\'envers…';
+    } catch (err) {
+      $('etat').innerHTML = 'La photo n\'a pas pu se charger. Vérifie ta connexion, puis <button id="reessai">réessaie</button>.';
+      $('reessai').onclick = () => jouer(n); $('menu').onclick = menu; return;
+    }
+  }
+  $('menu').onclick = menu; if ($('indice')) $('indice').onclick = indice; $('abandon').onclick = abandon;
   ['g','d'].forEach(id => $(id).addEventListener('pointerdown', clic));
-  points(); minuteur = setInterval(chrono, 250);
+  J.fini = false; J.debut = Date.now(); points(); chrono(); minuteur = setInterval(chrono, 250);
 }
 const ecoule = () => (Date.now() - J.debut) / 1000 + J.penal;
-function chrono() { if ($('chrono')) $('chrono').textContent = temps(ecoule()); }
+function chrono() {
+  if (!$('chrono')) return; const t = ecoule();
+  if (DUR()) { $('chrono').textContent = temps(LIMITE - t); if (t >= LIMITE && !J.fini) perdu(); }
+  else $('chrono').textContent = temps(t);
+}
 function points() {
   const n = J.diffs.filter(d => d.vu).length;
   $('pts').innerHTML = J.diffs.map((_,i) => `<i class="${i < n ? 'ok' : ''}"></i>`).join('');
   $('compte').textContent = n + ' / 7';
 }
-function marquer(d, cls='rond') {
-  const ob = J.sc.objets[d.i];
-  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<circle class="${cls}" cx="${ob.x}" cy="${ob.y}" r="${ob.r + 4}"/>`));
-}
+const ellipse = (z, plus, cls) => `<ellipse class="${cls}" cx="${z.cx}" cy="${z.cy}" rx="${z.rx + plus}" ry="${z.ry + plus}" vector-effect="non-scaling-stroke"/>`;
+function marquer(d, cls='rond') { document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', ellipse(d.z, 4, cls))); }
+const dedans = (p, z, m) => ((p.x - z.cx) / (z.rx + m)) ** 2 + ((p.y - z.cy) / (z.ry + m)) ** 2 <= 1;
 function clic(e) {
   if (J.fini) return;
   const s = e.currentTarget, pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
   const p = pt.matrixTransform(s.getScreenCTM().inverse());
-  const marge = 8 * 400 / s.getBoundingClientRect().width;  // un peu de tolérance au doigt
-  const d = J.diffs.filter(d => !d.vu).find(d => { const ob = J.sc.objets[d.i]; return Math.hypot(p.x - ob.x, p.y - ob.y) <= ob.r + marge; });
+  const k = J.W / s.getBoundingClientRect().width;              // unités d'image par pixel d'écran
+  const marge = (DUR() ? 2 : (J.nv.type === 'photo' ? 6 : 8)) * k;
+  const d = J.diffs.find(d => !d.vu && dedans(p, d.z, marge));
   if (d) { d.vu = 1; marquer(d); points(); if (J.diffs.every(d => d.vu)) fin(true); return; }
-  if (J.diffs.some(d => d.vu && Math.hypot(p.x - J.sc.objets[d.i].x, p.y - J.sc.objets[d.i].y) <= J.sc.objets[d.i].r + marge)) return; // déjà trouvée
-  J.erreurs++; J.penal += 5; chrono(); avis('Raté ! +5 secondes');
-  const x = p.x.toFixed(1), y = p.y.toFixed(1), id = 'r' + Date.now();
-  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<g class="rate ${id}"><line x1="${x-8}" y1="${y-8}" x2="${+x+8}" y2="${+y+8}"/><line x1="${+x+8}" y1="${y-8}" x2="${x-8}" y2="${+y+8}"/></g>`));
+  if (J.diffs.some(d => d.vu && dedans(p, d.z, marge))) return;   // déjà trouvée
+  const pen = DUR() ? 15 : 5; J.erreurs++; J.penal += pen; chrono(); avis('Raté ! +' + pen + ' secondes');
+  const t = 8 * k, x = p.x, y = p.y, id = 'r' + Date.now();
+  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<g class="rate ${id}"><line x1="${x-t}" y1="${y-t}" x2="${x+t}" y2="${y+t}" vector-effect="non-scaling-stroke"/><line x1="${x+t}" y1="${y-t}" x2="${x-t}" y2="${y+t}" vector-effect="non-scaling-stroke"/></g>`));
   setTimeout(() => document.querySelectorAll('.' + id).forEach(n => n.remove()), 850);
 }
 function indice() {
-  if (J.fini) return;
+  if (J.fini || DUR()) return;
   const reste = J.diffs.filter(d => !d.vu); if (!reste.length) return;
-  J.indices++; const d = hasard(reste), ob = J.sc.objets[d.i];
-  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', `<circle class="indice" cx="${ob.x}" cy="${ob.y}" r="${ob.r + 22}"/>`));
+  J.indices++; const d = hasard(reste);
+  document.querySelectorAll('.marques').forEach(g => g.insertAdjacentHTML('beforeend', ellipse(d.z, 22 * J.W / 400, 'indice')));
   setTimeout(() => document.querySelectorAll('.indice').forEach(n => n.remove()), 2100);
   avis('Regarde dans le cercle jaune');
 }
-function abandon() {
-  if (J.fini) return;
+function finPerdue(msg) {
+  J.fini = true; stop();
   J.diffs.filter(d => !d.vu).forEach(d => marquer(d, 'rond donne'));
-  fin(false);
+  if ($('indice')) $('indice').disabled = true; $('abandon').disabled = true;
+  $('app').insertAdjacentHTML('beforeend', `<div class="ligne"><button class="fort" id="rejouer">Rejouer</button><button id="menu2">Autres niveaux</button></div>`);
+  $('rejouer').onclick = () => jouer(J.n); $('menu2').onclick = menu; avis(msg);
 }
-function fin(gagne) {
+function abandon() { if (!J.fini) finPerdue('Les différences manquantes sont entourées en bleu'); }
+function perdu() { finPerdue('Temps écoulé ! Les différences manquantes sont en bleu'); }
+function fin() {
   J.fini = true; stop(); const t = ecoule();
-  if (!gagne) { $('indice').disabled = true; $('abandon').disabled = true;
-    $('app').insertAdjacentHTML('beforeend', `<div class="ligne"><button class="fort" id="rejouer">Rejouer</button><button id="menu2">Autres niveaux</button></div>`);
-    $('rejouer').onclick = () => jouer(J.n); $('menu2').onclick = menu; avis('Les différences manquantes sont entourées en bleu'); return; }
-  const e = Math.max(1, 3 - (J.indices > 0 ? 1 : 0) - (J.erreurs > 3 ? 1 : 0) - (t > 120 ? 1 : 0));
-  const rec = lire(), ancien = rec[J.sc.id], record = !ancien || t < ancien.t;
-  rec[J.sc.id] = {t: ancien ? Math.min(ancien.t, t) : t, e: ancien ? Math.max(ancien.e, e) : e}; ecrire(rec);
-  const suivant = (J.n + 1) % SCENES.length;
+  const e = Math.max(1, 3 - (J.indices > 0 ? 1 : 0) - (J.erreurs > (DUR() ? 2 : 3) ? 1 : 0) - (t > (DUR() ? 90 : 120) ? 1 : 0));
+  const rec = lire(), k = cle(J.nv), ancien = rec[k], record = !ancien || t < ancien.t;
+  rec[k] = {t: ancien ? Math.min(ancien.t, t) : t, e: ancien ? Math.max(ancien.e, e) : e}; ecrire(rec);
+  const suivant = (J.n + 1) % NIVEAUX.length;
   setTimeout(() => {
     document.body.insertAdjacentHTML('beforeend', `<div class="voile" id="voile"><div class="carte" role="dialog" aria-modal="true" aria-labelledby="bravo">
 <h2 id="bravo">Bravo !</h2><div class="etoiles" aria-label="${e} étoile${e>1?'s':''} sur 3">${'★'.repeat(e)}<span class="vide">${'★'.repeat(3-e)}</span></div>
 <div class="stats"><div><b>${temps(t)}</b>temps</div><div><b>${J.erreurs}</b>erreur${J.erreurs>1?'s':''}</div><div><b>${J.indices}</b>indice${J.indices>1?'s':''}</div></div>
-<p>${record ? 'Nouveau record sur ce niveau !' : 'Ton record : ' + temps(ancien.t)}</p>
-<button class="fort" id="suite">Niveau suivant : ${esc(SCENES[suivant].nom)}</button><div class="ligne" style="justify-content:center"><button id="encore">Rejouer ce niveau</button><button id="niv">Niveaux</button></div></div></div>`);
+<p>${record ? 'Nouveau record sur ce niveau' + (DUR() ? ' en difficile' : '') + ' !' : 'Ton record : ' + temps(ancien.t)}</p>
+<button class="fort" id="suite">Niveau suivant : ${esc(NIVEAUX[suivant].nom)}</button><div class="ligne" style="justify-content:center"><button id="encore">Rejouer ce niveau</button><button id="niv">Niveaux</button></div></div></div>`);
     const ferme = f => () => { $('voile').remove(); f(); };
     $('suite').onclick = ferme(() => jouer(suivant)); $('encore').onclick = ferme(() => jouer(J.n)); $('niv').onclick = ferme(menu); $('suite').focus();
   }, 600);
